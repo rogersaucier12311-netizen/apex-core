@@ -1,1 +1,1 @@
-ollama_healthcheck.py
+git reset --hard HEAD~1
