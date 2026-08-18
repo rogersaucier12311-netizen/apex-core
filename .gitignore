@@ -1,1 +1,20 @@
-.aider*
+# Runtime data: never source-controlled
+artifacts/
+inbox/
+registry/
+
+# Secrets and local configuration
+.env
+.env.*
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+*.db
+
+# Python and tool state
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.aider*/
