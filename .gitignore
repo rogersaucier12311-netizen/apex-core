@@ -18,3 +18,7 @@ __pycache__/
 .venv/
 venv/
 .aider*/
+
+# Aider local conversation and prompt history
+.aider.chat.history.md
+.aider.input.history
