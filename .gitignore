@@ -22,3 +22,7 @@ venv/
 # Aider local conversation and prompt history
 .aider.chat.history.md
 .aider.input.history
+
+# Phone intake and local operational logs
+phone_drop/
+logs/
