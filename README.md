@@ -43,6 +43,22 @@ presented as finished V1 until it is tested running.
   golden set passing, and a ledgered revert marker; anything else
   goes to human REVIEW. 35/35 tests pass. UNCALIBRATED — no real
   outcome data yet; scores never grant permission.
+- **`extractor/` — Atomic extractor repair, Step 1 (2026-12-02):**
+  content-addressed atom IDs (`atom_` + SHA-256), cross-run checkpoint
+  dedup (a second run over the same files emits 0 new atoms — the RC-2
+  duplication fix), real pure-stdlib PDF text extraction, and
+  per-file ok/partial/failed reporting. 26/26 tests pass. Proven on
+  a real run: 7,615 atoms from 37 corpus files, 0 duplicates.
+- **`dual-db/` — Canonical dual-database, Step 2 (2026-12-02):**
+  `atomic_library.db` (atoms + sources + FTS5) and `continuity.db`
+  (hash-linked append-only ledger), with the read-back blocker solved:
+  one `readback(atom_id)` returns atom + source + ledger events +
+  links. 10/10 tests pass. N-04 one-store decision still open.
+- **`graph-engine/` — Graph engine core (2026-12-02):** working
+  graph core, explicitly not the full AAGE: deterministic typed edges,
+  BFS/path/components, chains materialized as composite atoms with
+  stable IDs, SQLite persistence with exact save/load round-trip.
+  20/20 tests pass.
 
 Run the core tests:
 
