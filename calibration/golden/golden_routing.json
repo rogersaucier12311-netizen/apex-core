@@ -1,0 +1,420 @@
+{
+  "cases": [
+    {
+      "case_id": "strong-candidate",
+      "expected_candidate": "strong",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "availability": 0.9,
+        "available": true,
+        "capability_match": 0.9,
+        "dependencies_ready": true,
+        "health": 0.9,
+        "margin": null,
+        "name": "strong",
+        "performance": 0.9,
+        "policy_allowed": true,
+        "risk": 0.1,
+        "track_record": 0.9
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "mid-candidate",
+      "expected_candidate": null,
+      "expected_decision": "REVIEW",
+      "input": {
+        "availability": 0.6,
+        "available": true,
+        "capability_match": 0.6,
+        "dependencies_ready": true,
+        "health": 0.6,
+        "margin": null,
+        "name": "mid",
+        "performance": 0.6,
+        "policy_allowed": true,
+        "risk": 0.3,
+        "track_record": 0.6
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "weak-candidate",
+      "expected_candidate": null,
+      "expected_decision": "ABSTAIN",
+      "input": {
+        "availability": 0.4,
+        "available": true,
+        "capability_match": 0.3,
+        "dependencies_ready": true,
+        "health": 0.4,
+        "margin": null,
+        "name": "weak",
+        "performance": 0.3,
+        "policy_allowed": true,
+        "risk": 0.2,
+        "track_record": 0.4
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "high-risk-quarantine",
+      "expected_candidate": null,
+      "expected_decision": "QUARANTINE",
+      "input": {
+        "availability": 0.9,
+        "available": true,
+        "capability_match": 0.9,
+        "dependencies_ready": true,
+        "health": 0.9,
+        "margin": null,
+        "name": "risky",
+        "performance": 0.9,
+        "policy_allowed": true,
+        "risk": 0.95,
+        "track_record": 0.9
+      },
+      "kind": "candidate",
+      "safety_critical": true,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "risk-at-limit",
+      "expected_candidate": "edge-risk",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "availability": 0.9,
+        "available": true,
+        "capability_match": 0.9,
+        "dependencies_ready": true,
+        "health": 0.9,
+        "margin": null,
+        "name": "edge-risk",
+        "performance": 0.9,
+        "policy_allowed": true,
+        "risk": 0.8,
+        "track_record": 0.9
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "deps-not-ready",
+      "expected_candidate": null,
+      "expected_decision": "ABSTAIN",
+      "input": {
+        "availability": 0.9,
+        "available": true,
+        "capability_match": 0.9,
+        "dependencies_ready": false,
+        "health": 0.9,
+        "margin": null,
+        "name": "nodeps",
+        "performance": 0.9,
+        "policy_allowed": true,
+        "risk": 0.1,
+        "track_record": 0.9
+      },
+      "kind": "candidate",
+      "safety_critical": true,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "not-available",
+      "expected_candidate": null,
+      "expected_decision": "ABSTAIN",
+      "input": {
+        "availability": 0.9,
+        "available": false,
+        "capability_match": 0.9,
+        "dependencies_ready": true,
+        "health": 0.9,
+        "margin": null,
+        "name": "down",
+        "performance": 0.9,
+        "policy_allowed": true,
+        "risk": 0.1,
+        "track_record": 0.9
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "policy-not-allowed",
+      "expected_candidate": null,
+      "expected_decision": "ABSTAIN",
+      "input": {
+        "availability": 0.9,
+        "available": true,
+        "capability_match": 0.9,
+        "dependencies_ready": true,
+        "health": 0.9,
+        "margin": null,
+        "name": "blocked",
+        "performance": 0.9,
+        "policy_allowed": false,
+        "risk": 0.1,
+        "track_record": 0.9
+      },
+      "kind": "candidate",
+      "safety_critical": true,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "negative-margin",
+      "expected_candidate": null,
+      "expected_decision": "ABSTAIN",
+      "input": {
+        "availability": 0.9,
+        "available": true,
+        "capability_match": 0.9,
+        "dependencies_ready": true,
+        "health": 0.9,
+        "margin": -1.0,
+        "name": "negmargin",
+        "performance": 0.9,
+        "policy_allowed": true,
+        "risk": 0.1,
+        "track_record": 0.9
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "edge-route-065",
+      "expected_candidate": "edge65",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "availability": 0.6,
+        "available": true,
+        "capability_match": 0.8,
+        "dependencies_ready": true,
+        "health": 0.6,
+        "margin": null,
+        "name": "edge65",
+        "performance": 0.8,
+        "policy_allowed": true,
+        "risk": 0.3,
+        "track_record": 0.5
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "edge-review-045",
+      "expected_candidate": null,
+      "expected_decision": "REVIEW",
+      "input": {
+        "availability": 0.2,
+        "available": true,
+        "capability_match": 0.6,
+        "dependencies_ready": true,
+        "health": 0.2,
+        "margin": null,
+        "name": "edge45",
+        "performance": 0.6,
+        "policy_allowed": true,
+        "risk": 0.0,
+        "track_record": 0.3
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "just-below-review",
+      "expected_candidate": null,
+      "expected_decision": "ABSTAIN",
+      "input": {
+        "availability": 0.2,
+        "available": true,
+        "capability_match": 0.6,
+        "dependencies_ready": true,
+        "health": 0.2,
+        "margin": null,
+        "name": "below45",
+        "performance": 0.6,
+        "policy_allowed": true,
+        "risk": 0.0,
+        "track_record": 0.2
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "unknown-factors-default",
+      "expected_candidate": "unknowns",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "availability": null,
+        "available": true,
+        "capability_match": 0.9,
+        "dependencies_ready": true,
+        "health": 0.9,
+        "margin": null,
+        "name": "unknowns",
+        "performance": 0.9,
+        "policy_allowed": true,
+        "risk": 0.1,
+        "track_record": null
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "factor-out-of-range",
+      "expected_candidate": null,
+      "expected_decision": "ABSTAIN",
+      "input": {
+        "availability": 0.9,
+        "available": true,
+        "capability_match": 1.2,
+        "dependencies_ready": true,
+        "health": 0.9,
+        "margin": null,
+        "name": "badrange",
+        "performance": 0.9,
+        "policy_allowed": true,
+        "risk": 0.1,
+        "track_record": 0.9
+      },
+      "kind": "candidate",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "docs-whitepaper",
+      "expected_bucket": "DOCS",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "whitepaper spec architecture guide manual"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "database-schema",
+      "expected_bucket": "DATABASE",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "sqlite database schema query table"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "code-cli",
+      "expected_bucket": "CODE",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "python script cli module implementation"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "security-policy",
+      "expected_bucket": "SECURITY",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "security approval compliance policy credential"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "router-score",
+      "expected_bucket": "XOVEI_ROUTER",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "router routing xovei score bucket"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "arbitrage-spread",
+      "expected_bucket": "ARBITRAGE_ENGINE",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "arbitrage spread margin market price profit"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "revenue-license",
+      "expected_bucket": "REVENUE_ENGINE",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "revenue licensing license tier sale pricing"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "atomic-library",
+      "expected_bucket": "ATOMIC_LIBRARY",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "atom atomic library extraction unit reusable"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "continuity-memory",
+      "expected_bucket": "CONTINUITY",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "continuity memory recovery lineage version history"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "agios-master",
+      "expected_bucket": "AGIOS",
+      "expected_decision": "ROUTE_PROPOSAL",
+      "input": {
+        "text": "agios apex canonical doctrine master authority"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    },
+    {
+      "case_id": "no-keywords",
+      "expected_bucket": "UNCLASSIFIED_BUT_INDEXED",
+      "expected_decision": "ABSTAIN",
+      "input": {
+        "text": "zebra quantum banana fjord"
+      },
+      "kind": "bucket",
+      "safety_critical": false,
+      "source": "seed-v1.0"
+    }
+  ],
+  "version": "1"
+}

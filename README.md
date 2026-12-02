@@ -34,6 +34,15 @@ presented as finished V1 until it is tested running.
   quarantine at risk > 0.8, and bucketing across all 18 build-map
   buckets. 30/30 tests pass. UNCALIBRATED — weights are reasoned, not
   fitted; scores never grant permission.
+- **`calibration/` — Routing feedback loop (2026-12-02):** outcome
+  store, checker, bounded auto-calibrator, sentinel golden set (25
+  seed cases), counterfactual evaluation, and research report, with a
+  pluggable evidence-source registry — all data can improve it, not
+  just routing decisions. Auto-apply only on ≥30 fresh checked
+  outcomes, clear improvement, small bounded steps, no drift alarm,
+  golden set passing, and a ledgered revert marker; anything else
+  goes to human REVIEW. 35/35 tests pass. UNCALIBRATED — no real
+  outcome data yet; scores never grant permission.
 
 Run the core tests:
 

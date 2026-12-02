@@ -1,0 +1,505 @@
+"""Checker: judge stored decisions and evidence against outcomes.
+
+Verdicts:
+* ``correct`` / ``wrong`` — a decision (or a piece of evidence) judged
+  against an outcome that speaks to it. Only these two feed weight and
+  threshold calibration.
+* ``pass`` / ``fail`` — a health item (extractor run, DB read-back,
+  ledger pattern, audit finding) judged against its own criterion.
+  These feed gates/defaults proposals and the research report, never
+  the weights directly.
+* ``unknown`` — no outcome ever arrived, or the outcome is partial and
+  does not judge the decision. Unknown is NEVER counted as wrong: a
+  decision without an outcome is unjudged, not a failure. This is the
+  bandit-feedback rule — the loop only ever sees rewards for actions
+  taken, and silence is not a reward of zero.
+
+Judging rules (candidate routing, band-based — the outcome implies the
+band the score should have been in; the verdict says whether the
+decision's band matched):
+* ROUTE_PROPOSAL + success -> correct; + failure -> wrong.
+* REVIEW + success -> wrong (the score was too low; it should have
+  routed); + failure -> wrong (the score was too high; it should have
+  abstained); + partial -> unknown.
+* ABSTAIN + success -> wrong (a missed opportunity — only when the
+  outcome names the same candidate/action that would have been routed);
+  + failure -> correct; + no_outcome -> unknown.
+* QUARANTINE + quarantined_bad -> correct; + quarantined_good -> wrong;
+  + failure -> correct (the quarantine was right); + success -> wrong
+  (it was released and worked, so the quarantine was over-cautious).
+* Any decision + partial (candidate routing) -> unknown, except REVIEW
+  as above: partial never judges a ROUTE/ABSTAIN/QUARANTINE decision.
+* Bucket routing: outcome 'confirmed' with detail.confirmed_bucket ==
+  predicted bucket -> correct; a different confirmed bucket -> wrong;
+  'correct'/'incorrect' map directly; anything else -> unknown.
+
+Provenance (D5, selective-labels defence): an outcome whose
+provenance is 'router' (the router assessing itself) is still judged
+here, but the calibrator excludes it from weight calibration — the
+loop must not learn from its own shadow. The exclusion is recorded
+on the evidence row's verdict_reason so it is visible, never silent.
+
+Disqualification (per source, see ``registry.py``): an item that fails
+its source's disqualification check is marked ``disqualified`` with a
+reason and excluded from every aggregate. Disqualification is recorded,
+never silent.
+"""
+
+import json
+
+from .registry import get_source
+from .store import connect
+from .util import canonical_json, now_ms
+
+# Outcome recorded more than this long after its decision is stale.
+STALE_OUTCOME_MS = 90 * 24 * 60 * 60 * 1000
+# Audit findings older than this are superseded by time alone.
+AUDIT_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000
+
+
+def _band(decision):
+    """The score band a candidate-routing decision belongs to."""
+    if decision in ("ROUTE_PROPOSAL",):
+        return "route"
+    if decision in ("REVIEW",):
+        return "review"
+    if decision in ("ABSTAIN", "QUARANTINE"):
+        return "abstain"
+    return None
+
+
+def judge_candidate(decision, outcome, detail=None):
+    """Judge a candidate-routing decision against one outcome.
+
+    Returns (verdict, reason). ``detail`` is the outcome's detail dict.
+    Terminal labels (hard_error, budget_exhausted, gave_up, looped,
+    wrong) are failure-equivalent: a run that ended in one of them did
+    not succeed.
+    """
+    detail = detail or {}
+    if outcome in ("no_outcome",):
+        return ("unknown", "no outcome arrived")
+    # Terminal labels are failure-equivalent (G1).
+    if outcome in ("hard_error", "budget_exhausted", "gave_up",
+                   "looped", "wrong"):
+        outcome = "failure"
+        terminal = True
+    else:
+        terminal = False
+    if decision == "QUARANTINE":
+        if outcome == "quarantined_bad":
+            return ("correct", "quarantined candidate turned out bad")
+        if outcome == "quarantined_good":
+            return ("wrong", "quarantined candidate turned out good")
+        if outcome == "failure":
+            return ("correct", "released candidate failed; quarantine "
+                    "was right")
+        if outcome == "success":
+            return ("wrong", "released candidate succeeded; quarantine "
+                    "was over-cautious")
+        return ("unknown", "outcome %r does not judge a quarantine"
+                % outcome)
+    if outcome == "partial":
+        return ("unknown", "partial outcome does not judge the band")
+    band = _band(decision)
+    if band is None:
+        return ("unknown", "decision %r has no band" % decision)
+    if outcome == "success":
+        if band == "route":
+            return ("correct", "routed candidate succeeded")
+        if band == "review":
+            return ("wrong", "score held in review but the candidate "
+                    "succeeded — score was too low")
+        return ("wrong", "abstained candidate succeeded — missed "
+                "opportunity")
+    if outcome == "failure":
+        if band == "route":
+            return ("wrong", "routed candidate failed")
+        if band == "review":
+            return ("wrong", "score held in review but the candidate "
+                    "failed — score was too high")
+        return ("correct", "abstained candidate failed — abstention "
+                "was right")
+    return ("unknown", "outcome %r does not judge this decision"
+            % outcome)
+
+
+def judge_bucket(predicted_bucket, outcome, detail=None):
+    """Judge a bucket-routing decision against one outcome."""
+    detail = detail or {}
+    if outcome == "correct":
+        return ("correct", "bucket assignment confirmed")
+    if outcome == "incorrect":
+        return ("wrong", "bucket assignment refuted")
+    if outcome == "confirmed":
+        confirmed = detail.get("confirmed_bucket")
+        if confirmed is None:
+            return ("unknown", "confirmed outcome names no bucket")
+        if confirmed == predicted_bucket:
+            return ("correct", "confirmed bucket matches prediction")
+        return ("wrong", "confirmed bucket %r, predicted %r"
+                % (confirmed, predicted_bucket))
+    if outcome in ("no_outcome", "partial"):
+        return ("unknown", "no judging outcome arrived")
+    return ("unknown", "outcome %r does not judge a bucket assignment"
+            % outcome)
+
+
+def judge_health(source_id, kind, payload):
+    """Judge a health item (pass/fail/unknown) from its payload.
+
+    Payload shapes are per source; missing fields mean the item cannot
+    be judged (unknown), never a fail.
+    """
+    if source_id == "extractor_check":
+        valid = payload.get("atoms_valid")
+        total = payload.get("atoms_extracted")
+        dup_rate = payload.get("duplicate_rate")
+        pdf_real = payload.get("pdfs_real_content")
+        pdf_total = payload.get("pdfs_total")
+        if total is None or valid is None:
+            return ("unknown", "extractor payload lacks counts")
+        if total == 0:
+            return ("unknown", "extractor run extracted nothing")
+        valid_frac = valid / total
+        checks = []
+        if valid_frac < 0.95:
+            checks.append("valid fraction %.2f below 0.95" % valid_frac)
+        if dup_rate is not None and dup_rate > 0.01:
+            checks.append("duplicate rate %.3f above 0.01" % dup_rate)
+        if pdf_total and pdf_real is not None and pdf_real < pdf_total:
+            checks.append("%d of %d PDFs without real content"
+                          % (pdf_total - pdf_real, pdf_total))
+        if checks:
+            return ("fail", "; ".join(checks))
+        return ("pass", "valid fraction %.2f, duplicate rate %s"
+                % (valid_frac,
+                   "n/a" if dup_rate is None else "%.3f" % dup_rate))
+    if source_id == "db_health":
+        if payload.get("integrity_ok") is False:
+            return ("fail", "integrity check failed")
+        if payload.get("readback_ok") is False:
+            return ("fail", "read-back query failed")
+        if payload.get("integrity_ok") is True \
+                and payload.get("readback_ok") is True:
+            return ("pass", "integrity and read-back both ok")
+        return ("unknown", "db_health payload lacks a verdict")
+    if source_id == "ledger_pattern":
+        if payload.get("chain_valid") is False:
+            return ("fail", "event chain failed verification")
+        if payload.get("chain_valid") is True:
+            return ("pass", "event chain verifies")
+        return ("unknown", "ledger payload lacks chain result")
+    if source_id == "audit_finding":
+        if "passed" in payload:
+            return ("pass" if payload["passed"] else "fail",
+                    payload.get("summary", "audit check"))
+        return ("unknown", "audit payload lacks a pass/fail")
+    if source_id == "user_override":
+        # An override is itself the label: the original decision was
+        # overturned, so the evidence is a correction, not a pass/fail.
+        return ("correct", "founder correction recorded")
+    if source_id == "benchmark":
+        correct = payload.get("correct")
+        total = payload.get("total")
+        if correct is None or total is None or total == 0:
+            return ("unknown", "benchmark payload lacks counts")
+        if correct == total:
+            return ("pass", "benchmark fully correct (%d/%d)"
+                    % (correct, total))
+        return ("fail", "benchmark %d/%d correct"
+                % (correct, total))
+    return ("unknown", "no health rule for source %r" % source_id)
+
+
+# --- disqualification -------------------------------------------------
+
+def _is_stale(created_ms, reference_ms, max_age_ms):
+    return (reference_ms - created_ms) > max_age_ms
+
+
+def disqualified_reason(source_id, row, payload,
+                        decision_created_ms=None):
+    """Return a disqualification reason, or None if the item is usable.
+
+    ``row`` is the evidence/outcome row dict; ``payload`` its parsed
+    JSON payload (or outcome detail). ``decision_created_ms`` is the
+    created time of the decision the outcome judges — staleness is
+    the gap between decision and outcome, not the outcome's age.
+    """
+    now = now_ms()
+    if source_id == "routing_outcome":
+        created = row.get("created_at_ms", now)
+        if decision_created_ms is not None:
+            if (created - decision_created_ms) > STALE_OUTCOME_MS:
+                return ("outcome arrived >90 days after the decision "
+                        "(stale: the world that produced the outcome is "
+                        "not the world the decision was made in)")
+        return None
+    if source_id == "bucket_correction":
+        by = payload.get("corrected_by")
+        if by in ("router", "self", "scorer"):
+            return ("correction comes from the router itself "
+                    "(self-confirmation)")
+        return None
+    if source_id == "extractor_check":
+        if not payload.get("run_id"):
+            return "extractor run has no run id"
+        return None
+    if source_id == "db_health":
+        if not payload.get("db_state"):
+            return "db_health check names no database state"
+        return None
+    if source_id == "ledger_pattern":
+        if payload.get("chain_valid") is False:
+            return "ledger chain failed verification over the window"
+        return None
+    if source_id == "audit_finding":
+        created = row.get("created_at_ms", now)
+        if _is_stale(created, now, AUDIT_MAX_AGE_MS):
+            return "audit finding older than 180 days"
+        if payload.get("superseded_by"):
+            return "superseded by a newer audit (%s)"
+        return None
+    if source_id == "user_override":
+        if not payload.get("subject_id") and not payload.get("decision_id"):
+            return "override names no decision or subject"
+        return None
+    if source_id == "benchmark":
+        if not payload.get("provenance"):
+            return "benchmark provenance unknown"
+        if payload.get("label_definition") \
+                and payload["label_definition"] != "build-map-buckets":
+            return "benchmark label definition differs from the scorer's"
+        return None
+    return None
+
+
+def label_delay_stats(db_path):
+    """Label-delay statistics (B3: treat label delay explicitly).
+
+    Returns median delay in days for decisions that have an outcome,
+    plus how many decisions are still awaiting an outcome after 7 and
+    30 days. "No outcome yet" is reported as waiting, never as bad.
+    """
+    conn = connect(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT d.decision_id, d.created_at_ms AS decided_at, "
+            "MIN(o.created_at_ms) AS outcome_at FROM decisions d "
+            "LEFT JOIN outcomes o ON o.decision_id = d.decision_id "
+            "GROUP BY d.decision_id").fetchall()
+        delays = []
+        awaiting_7 = 0
+        awaiting_30 = 0
+        awaiting = 0
+        now = now_ms()
+        for row in rows:
+            if row["outcome_at"] is None:
+                awaiting += 1
+                age_days = (now - row["decided_at"]) / 86400000.0
+                if age_days > 7:
+                    awaiting_7 += 1
+                if age_days > 30:
+                    awaiting_30 += 1
+            else:
+                delays.append(
+                    (row["outcome_at"] - row["decided_at"]) / 86400000.0)
+        delays.sort()
+        if delays:
+            n = len(delays)
+            median = delays[n // 2] if n % 2 else (
+                delays[n // 2 - 1] + delays[n // 2]) / 2.0
+        else:
+            median = None
+        return {"n_with_outcomes": len(delays),
+                "median_delay_days": median,
+                "n_awaiting": awaiting,
+                "n_awaiting_gt_7d": awaiting_7,
+                "n_awaiting_gt_30d": awaiting_30}
+    finally:
+        conn.close()
+
+
+def check_new(db_path, link_ledger=True):
+    """Judge every new outcome and evidence item. Idempotent.
+
+    Processes outcomes whose decision has not been judged yet and
+    evidence rows with status 'new'. Marks each checked item with its
+    verdict (or 'disqualified' with a reason) and returns a summary
+    dict: counts by verdict and by source. Re-running with nothing new
+    changes nothing.
+    """
+    from . import ledger as ledger_mod
+    conn = connect(db_path)
+    summary = {"outcomes_checked": 0, "evidence_checked": 0,
+               "correct": 0, "wrong": 0, "pass": 0, "fail": 0,
+               "unknown": 0, "disqualified": 0}
+    try:
+        # --- outcomes -------------------------------------------------
+        rows = conn.execute(
+            "SELECT o.* FROM outcomes o WHERE NOT EXISTS "
+            "(SELECT 1 FROM evidence e WHERE e.evidence_id = "
+            "'evd_out_' || o.outcome_id) "
+            "ORDER BY o.created_at_ms").fetchall()
+        for row in rows:
+            row = dict(row)
+            decision = conn.execute(
+                "SELECT * FROM decisions WHERE decision_id=?",
+                (row["decision_id"],)).fetchone()
+            if decision is None:
+                continue
+            decision = dict(decision)
+            detail = json.loads(row["detail_json"])
+            reason = disqualified_reason(
+                row["source"], row, detail,
+                decision_created_ms=decision["created_at_ms"])
+            if reason is not None:
+                verdict, _r = "disqualified", reason
+            elif decision["kind"] == "candidate":
+                verdict, _r = judge_candidate(
+                    decision["decision"], row["outcome"], detail)
+            else:
+                verdict, _r = judge_bucket(
+                    decision["candidate_or_bucket"], row["outcome"],
+                    detail)
+            # Router-provenance outcomes are judged but excluded from
+            # weight calibration (D5); say so on the verdict.
+            provenance = row.get("provenance", "human")
+            if provenance == "router" and verdict != "disqualified":
+                _r = _r + (" (router provenance: judged, but excluded "
+                           "from weight calibration)")
+            # Record the judgement as an evidence row so the calibrator
+            # has one aggregation surface. The evidence id is derived
+            # from the outcome id, so a second run finds it (via the
+            # NOT EXISTS above) and skips the outcome entirely.
+            source = get_source(row["source"]) or {"trust_weight": 1.0}
+            evidence_id = "evd_out_" + row["outcome_id"]
+            existing = conn.execute(
+                "SELECT evidence_id FROM evidence WHERE evidence_id=?",
+                (evidence_id,)).fetchone()
+            if existing is None:
+                from .store import compute_record_hash
+                payload = {"outcome": row["outcome"],
+                           "detail": detail,
+                           "decision": decision["decision"],
+                           "kind": decision["kind"],
+                           "provenance": provenance,
+                           "label_contract_version":
+                               row.get("label_contract_version", "1.0")}
+                created = now_ms()
+                content = {
+                    "evidence_id": evidence_id,
+                    "source_id": row["source"],
+                    "subject_type": "decision",
+                    "subject_id": row["decision_id"],
+                    "kind": "outcome",
+                    "payload_json": canonical_json(payload),
+                    "trust_weight": float(source["trust_weight"]),
+                    "provenance": provenance,
+                    "created_at_ms": created,
+                }
+                content["record_hash"] = compute_record_hash(
+                    "evidence", content)
+                conn.execute(
+                    "INSERT INTO evidence(evidence_id, source_id,"
+                    " subject_type, subject_id, kind, payload_json,"
+                    " trust_weight, status, verdict, verdict_reason,"
+                    " checked_at_ms, provenance, record_hash,"
+                    " ledger_event_id, ledger_event_hash, created_at_ms)"
+                    " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (evidence_id, row["source"], "decision",
+                     row["decision_id"], "outcome",
+                     canonical_json(payload),
+                     float(source["trust_weight"]),
+                     "disqualified" if verdict == "disqualified"
+                     else "checked",
+                     None if verdict == "disqualified" else verdict,
+                     reason if verdict == "disqualified" else _r,
+                     now_ms(), provenance, content["record_hash"],
+                     None, None, created))
+                conn.commit()
+                if link_ledger:
+                    result = ledger_mod.append_linked_event(
+                        db_path, "evidence", evidence_id,
+                        "calibration.evidence_checked",
+                        {"evidence_id": evidence_id,
+                         "verdict": verdict})
+                    conn.execute(
+                        "UPDATE evidence SET ledger_event_id=?, "
+                        "ledger_event_hash=? WHERE evidence_id=?",
+                        (result["event_id"], result.get("event_hash"),
+                         evidence_id))
+                    conn.commit()
+            summary["outcomes_checked"] += 1
+            summary[verdict if verdict in summary else "unknown"] += 1
+        # --- generic evidence -----------------------------------------
+        rows = conn.execute(
+            "SELECT * FROM evidence WHERE status='new' "
+            "ORDER BY created_at_ms").fetchall()
+        for row in rows:
+            row = dict(row)
+            # Skip the outcome-derived rows just inserted above (they
+            # are already 'checked').
+            if row["status"] != "new":
+                continue
+            payload = json.loads(row["payload_json"])
+            reason = disqualified_reason(row["source_id"], row, payload)
+            if reason is not None:
+                verdict, vreason = "disqualified", reason
+            elif row["source_id"] in ("routing_outcome",
+                                      "bucket_correction",
+                                      "user_override", "benchmark"):
+                verdict, vreason = _judge_generic_evidence(row, payload)
+            else:
+                verdict, vreason = judge_health(
+                    row["source_id"], row["kind"], payload)
+            conn.execute(
+                "UPDATE evidence SET status=?, verdict=?, "
+                "verdict_reason=?, checked_at_ms=? WHERE evidence_id=?",
+                ("disqualified" if verdict == "disqualified"
+                 else "checked", None if verdict == "disqualified"
+                 else verdict, vreason, now_ms(), row["evidence_id"]))
+            conn.commit()
+            summary["evidence_checked"] += 1
+            summary[verdict if verdict in summary else "unknown"] += 1
+        return summary
+    finally:
+        conn.close()
+
+
+def _judge_generic_evidence(row, payload):
+    """Judge a non-outcome evidence item that carries its own verdict.
+
+    bucket_correction: payload has predicted_bucket + correct_bucket.
+    benchmark: payload has correct/total (judged by judge_health).
+    user_override: the override is itself a correction (correct).
+    routing_outcome evidence recorded directly (not via an outcome row)
+    carries decision + outcome fields.
+    """
+    source = row["source_id"]
+    if source == "bucket_correction":
+        predicted = payload.get("predicted_bucket")
+        correct_b = payload.get("correct_bucket")
+        if predicted is None or correct_b is None:
+            return ("unknown", "correction names no buckets")
+        if predicted == correct_b:
+            return ("correct", "human/downstream confirmed the bucket")
+        return ("wrong", "bucket corrected %r -> %r"
+                % (predicted, correct_b))
+    if source == "benchmark":
+        return judge_health(source, row["kind"], payload)
+    if source == "user_override":
+        return ("correct", "founder correction recorded")
+    if source == "routing_outcome":
+        decision = payload.get("decision")
+        outcome = payload.get("outcome")
+        detail = payload.get("detail") or {}
+        if decision is None or outcome is None:
+            return ("unknown", "routing evidence lacks decision/outcome")
+        kind = payload.get("kind", "candidate")
+        if kind == "bucket":
+            return judge_bucket(payload.get("predicted_bucket"),
+                                outcome, detail)
+        return judge_candidate(decision, outcome, detail)
+    return ("unknown", "no judging rule for source %r" % source)
