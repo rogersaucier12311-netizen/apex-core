@@ -36,6 +36,8 @@ if str(CAL_DIR.parent / "xovei-router") not in sys.path:
 
 from calibration import calibrator as calibrator_mod  # noqa: E402
 from calibration import checker as checker_mod  # noqa: E402
+from calibration import component_calibrator as comp_cal  # noqa: E402
+from calibration import components as components_mod  # noqa: E402
 from calibration import counterfactual as cf_mod  # noqa: E402
 from calibration import ledger as ledger_mod  # noqa: E402
 from calibration import report as report_mod  # noqa: E402
@@ -54,6 +56,16 @@ def _add_db(parser):
                         help="path to the shared SQLite database")
 
 
+def _add_component(parser):
+    """--component for the commands that accept it. Default
+    "router" preserves existing behaviour exactly; any other value
+    routes to the per-component engine."""
+    parser.add_argument(
+        "--component", default="router",
+        choices=list(components_mod.COMPONENTS),
+        help="which component this command acts on (default: router)")
+
+
 def _load_scorer():
     import xovei_scoring
     return xovei_scoring
@@ -63,6 +75,13 @@ def _heartbeat(db_path, row_count=None, error=None, success=True):
     store_mod.record_heartbeat(
         db_path, HEARTBEAT_JOB, HEARTBEAT_INTERVAL_S, HEARTBEAT_GRACE_S,
         row_count=row_count, error=error, success=success)
+
+
+def _component_heartbeat(db_path, component_id, row_count=None,
+                         error=None, success=True):
+    comp_cal.record_component_heartbeat(
+        db_path, component_id, row_count=row_count, error=error,
+        success=success)
 
 
 def cmd_init(args):
@@ -215,6 +234,13 @@ def cmd_record_evidence(args):
 
 
 def cmd_check(args):
+    if args.component != "router":
+        summary = checker_mod.check_new(
+            args.db, component=args.component)
+        total = summary["outcomes_checked"] + summary["evidence_checked"]
+        _component_heartbeat(args.db, args.component, row_count=total)
+        print(json.dumps(summary, indent=2, sort_keys=True))
+        return 0
     summary = checker_mod.check_new(args.db)
     total = summary["outcomes_checked"] + summary["evidence_checked"]
     _heartbeat(args.db, row_count=total)
@@ -223,6 +249,13 @@ def cmd_check(args):
 
 
 def cmd_calibrate(args):
+    if args.component != "router":
+        result = comp_cal.calibrate_component(
+            args.db, args.component, dry_run=args.dry_run)
+        if not args.dry_run:
+            _component_heartbeat(args.db, args.component)
+        print(json.dumps(result, indent=2, sort_keys=True, default=str))
+        return 0
     result = calibrator_mod.calibrate(args.db, dry_run=args.dry_run)
     if not args.dry_run:
         _heartbeat(args.db)
@@ -231,6 +264,29 @@ def cmd_calibrate(args):
 
 
 def cmd_apply_review(args):
+    # A component-scoped proposal goes to the component engine.
+    conn = store_mod.connect(args.db)
+    try:
+        row = conn.execute(
+            "SELECT scope FROM review_proposals WHERE proposal_id=?",
+            (args.proposal_id,)).fetchone()
+    finally:
+        conn.close()
+    if row is not None and row["scope"].startswith("calibration:") \
+            and row["scope"] != "calibration":
+        result = comp_cal.apply_component_review(
+            args.db, args.proposal_id, args.approval_id,
+            args.actor_id)
+        if isinstance(result, dict) and result.get("status") \
+                == "acknowledged":
+            print("acknowledged monitoring proposal %s for %s"
+                  % (args.proposal_id, result["component_id"]))
+        else:
+            print("applied proposal %s as component calibration %s "
+                  "(release %s)"
+                  % (args.proposal_id, result["calibration_id"],
+                     result["release_id"]))
+        return 0
     row = calibrator_mod.apply_review(
         args.db, args.proposal_id, args.approval_id, args.actor_id)
     print("applied proposal %s as calibration %s (release %s)"
@@ -253,6 +309,27 @@ def cmd_issue_approval(args):
 
 
 def cmd_rollback(args):
+    if args.component != "router":
+        result = comp_cal.rollback_component(
+            args.db, args.component,
+            calibration_id=args.calibration_id,
+            approval_id=args.approval_id, actor_id=args.actor_id,
+            dry_run=args.dry_run)
+        if args.dry_run:
+            print("rollback plan (approve exactly this):")
+            print(json.dumps(result["plan"], indent=2, sort_keys=True))
+            print("issue the approval with:")
+            print("  python3 -m calibration.cli issue-approval "
+                  "--actor-id %s --action-type calibration.rollback "
+                  "--scope calibration:%s --parameters '<plan JSON>'"
+                  % (args.actor_id, args.component))
+        else:
+            print("rolled back %s to calibration %s; new component "
+                  "calibration %s (release %s)"
+                  % (args.component,
+                     result["reverts_calibration_id"],
+                     result["calibration_id"], result["release_id"]))
+        return 0
     result = calibrator_mod.rollback(
         args.db, calibration_id=args.calibration_id,
         approval_id=args.approval_id, actor_id=args.actor_id,
@@ -275,14 +352,22 @@ def cmd_rollback(args):
 
 def cmd_report(args):
     if args.json:
-        rep = report_mod.collect_report(args.db)
+        rep = report_mod.collect_report(
+            args.db, component=args.component,
+            all_components=args.all_components)
         print(json.dumps(rep, indent=2, sort_keys=True, default=str))
     else:
-        print(report_mod.print_report(args.db))
+        print(report_mod.print_report(
+            args.db, component=args.component,
+            all_components=args.all_components))
     return 0
 
 
 def cmd_status(args):
+    if args.component != "router":
+        status = comp_cal.component_status(args.db, args.component)
+        print(json.dumps(status, indent=2, sort_keys=True, default=str))
+        return 0
     state = store_mod.get_state(args.db)
     chain = ledger_mod.verify_chain(args.db)
     store_check = store_mod.verify_store(args.db)
@@ -321,7 +406,53 @@ def cmd_status(args):
     return 0
 
 
+def cmd_components(args):
+    """Cross-component status view: one line per component."""
+    statuses = comp_cal.all_components_status(args.db)
+    print("%-14s %-15s %-16s %-10s %-8s %-9s %-9s %s" % (
+        "component", "kind", "release", "drift", "checked",
+        "killed", "frozen", "open proposals / last calibration"))
+    for status in statuses:
+        print("%-14s %-15s %-16s %-10s %-8d %-9s %-9s %d / %s" % (
+            status["component_id"], status["kind"],
+            status["release_id"],
+            "%.3f/%.2f" % (status["cumulative_drift"] or 0.0,
+                           status["drift_budget"] or 0.0),
+            status["n_checked_since_last_calibration"],
+            str(status["killed"]), str(status["frozen"]),
+            status["open_proposals"],
+            (status["last_calibration_id"] or "none")[:16]))
+    return 0
+
+
 def cmd_golden(args):
+    if args.component != "router":
+        if args.golden_cmd == "eval":
+            state = store_mod.get_component_state(
+                args.db, args.component)
+            result = comp_cal.check_component_golden(
+                args.db, args.component, dict(state["params"]))
+            print(json.dumps(result, indent=2, sort_keys=True))
+            return 0
+        if args.golden_cmd == "add":
+            with open(args.file, encoding="utf-8") as fh:
+                case = json.load(fh)
+            result = comp_cal.add_component_golden_case(
+                args.db, args.component, case, actor_id=args.actor_id)
+            print(json.dumps(result, indent=2, sort_keys=True))
+            return 0
+        if args.golden_cmd == "list":
+            data, sha = comp_cal.load_component_golden(args.component)
+            print("golden %s v%s sha256 %s (%d cases)"
+                  % (args.component, data.get("version"), sha[:16],
+                     len(data["cases"])))
+            for case in data["cases"]:
+                print("  %-28s %-12s expected=%-10s safety=%s" % (
+                    case["case_id"], case["kind"],
+                    case.get("expected"),
+                    case.get("safety", False)))
+            return 0
+        return 1
     if args.golden_cmd == "eval":
         state = store_mod.get_state(args.db)
         weights = json.loads(args.weights) if args.weights \
@@ -365,24 +496,43 @@ def cmd_heartbeat_check(args):
 
 
 def cmd_kill(args):
+    if args.component != "router":
+        comp_cal.kill_component(args.db, args.component, args.reason)
+        print("kill switch set for %s: %s"
+              % (args.component, args.reason))
+        return 0
     calibrator_mod.kill(args.db, args.reason)
     print("kill switch set: %s" % args.reason)
     return 0
 
 
 def cmd_unkill(args):
+    if args.component != "router":
+        comp_cal.unkill_component(args.db, args.component, args.reason,
+                                  actor_id=args.actor_id)
+        print("kill switch cleared for %s" % args.component)
+        return 0
     calibrator_mod.unkill(args.db, args.reason, actor_id=args.actor_id)
     print("kill switch cleared")
     return 0
 
 
 def cmd_freeze(args):
+    if args.component != "router":
+        comp_cal.freeze_component(args.db, args.component, args.reason)
+        print("component %s frozen: %s" % (args.component, args.reason))
+        return 0
     calibrator_mod.freeze(args.db, args.reason)
     print("loop frozen: %s" % args.reason)
     return 0
 
 
 def cmd_unfreeze(args):
+    if args.component != "router":
+        comp_cal.unfreeze_component(args.db, args.component, args.reason,
+                                    actor_id=args.actor_id)
+        print("component %s unfrozen" % args.component)
+        return 0
     calibrator_mod.unfreeze(args.db, args.reason,
                             actor_id=args.actor_id)
     print("loop unfrozen")
@@ -460,10 +610,12 @@ def build_parser():
 
     p = sub.add_parser("check", help="judge new outcomes/evidence")
     _add_db(p)
+    _add_component(p)
     p.set_defaults(func=cmd_check)
 
     p = sub.add_parser("calibrate", help="run one calibration pass")
     _add_db(p)
+    _add_component(p)
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=cmd_calibrate)
 
@@ -486,6 +638,7 @@ def build_parser():
 
     p = sub.add_parser("rollback", help="restore previous weights")
     _add_db(p)
+    _add_component(p)
     p.add_argument("--calibration-id")
     p.add_argument("--approval-id")
     p.add_argument("--actor-id", default="human")
@@ -494,15 +647,25 @@ def build_parser():
 
     p = sub.add_parser("report", help="print the research report")
     _add_db(p)
+    _add_component(p)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--all-components", action="store_true",
+                   help="render the cross-component overview")
     p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("status", help="loop health at a glance")
     _add_db(p)
+    _add_component(p)
     p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("components",
+                       help="cross-component status view")
+    _add_db(p)
+    p.set_defaults(func=cmd_components)
 
     p = sub.add_parser("golden", help="golden-set commands")
     _add_db(p)
+    _add_component(p)
     p.add_argument("golden_cmd", choices=["eval", "add", "list"])
     p.add_argument("--weights", help="JSON weights to evaluate")
     p.add_argument("--thresholds", help="JSON thresholds to evaluate")
@@ -517,22 +680,26 @@ def build_parser():
 
     p = sub.add_parser("kill", help="set the kill switch")
     _add_db(p)
+    _add_component(p)
     p.add_argument("--reason", required=True)
     p.set_defaults(func=cmd_kill)
 
     p = sub.add_parser("unkill", help="clear the kill switch")
     _add_db(p)
+    _add_component(p)
     p.add_argument("--reason", required=True)
     p.add_argument("--actor-id", default="human")
     p.set_defaults(func=cmd_unkill)
 
     p = sub.add_parser("freeze", help="freeze auto-updates")
     _add_db(p)
+    _add_component(p)
     p.add_argument("--reason", required=True)
     p.set_defaults(func=cmd_freeze)
 
     p = sub.add_parser("unfreeze", help="unfreeze auto-updates")
     _add_db(p)
+    _add_component(p)
     p.add_argument("--reason", required=True)
     p.add_argument("--actor-id", default="human")
     p.set_defaults(func=cmd_unfreeze)

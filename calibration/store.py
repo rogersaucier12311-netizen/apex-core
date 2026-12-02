@@ -302,6 +302,60 @@ CREATE TABLE IF NOT EXISTS monitoring(
 CREATE TABLE IF NOT EXISTS calibration_state(
   key TEXT PRIMARY KEY,
   value_json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS component_state(
+  component_id TEXT PRIMARY KEY,
+  value_json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS component_calibrations(
+  calibration_id TEXT PRIMARY KEY,
+  component_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  created_at_ms INTEGER NOT NULL,
+  params_before_json TEXT NOT NULL,
+  params_after_json TEXT NOT NULL,
+  sample_size INTEGER NOT NULL,
+  error_before REAL,
+  error_after REAL,
+  holdout_error_before REAL,
+  holdout_error_after REAL,
+  evidence_seq_max INTEGER NOT NULL,
+  reasons_json TEXT NOT NULL,
+  approval_id TEXT,
+  reverts_calibration_id TEXT,
+  release_id TEXT,
+  rollback_criteria_json TEXT,
+  shadow_json TEXT,
+  sentinel_json TEXT,
+  cumulative_drift REAL,
+  movement REAL,
+  record_hash TEXT,
+  ledger_event_id TEXT,
+  ledger_event_hash TEXT);
+CREATE TABLE IF NOT EXISTS component_releases(
+  release_id TEXT PRIMARY KEY,
+  component_id TEXT NOT NULL,
+  created_at_ms INTEGER NOT NULL,
+  manifest_json TEXT NOT NULL,
+  manifest_sha256 TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  approval_id TEXT,
+  parent_release_id TEXT,
+  record_hash TEXT,
+  ledger_event_id TEXT,
+  ledger_event_hash TEXT);
+CREATE TABLE IF NOT EXISTS component_sentinel_runs(
+  run_id TEXT PRIMARY KEY,
+  component_id TEXT NOT NULL,
+  created_at_ms INTEGER NOT NULL,
+  params_hash TEXT NOT NULL,
+  cases_n INTEGER NOT NULL,
+  passed INTEGER NOT NULL,
+  failed INTEGER NOT NULL,
+  failures_json TEXT NOT NULL,
+  golden_version TEXT NOT NULL,
+  golden_sha256 TEXT NOT NULL,
+  record_hash TEXT,
+  ledger_event_id TEXT,
+  ledger_event_hash TEXT);
 CREATE INDEX IF NOT EXISTS idx_outcomes_decision ON outcomes(decision_id);
 CREATE INDEX IF NOT EXISTS idx_outcomes_idem ON outcomes(idempotency_key)
   WHERE idempotency_key IS NOT NULL;
@@ -420,6 +474,31 @@ _APPEND_ONLY = {
             "failures_json", "golden_version", "golden_sha256",
         ],
     },
+    "component_calibrations": {
+        "content": [
+            "calibration_id", "component_id", "kind", "created_at_ms",
+            "params_before_json", "params_after_json", "sample_size",
+            "error_before", "error_after", "holdout_error_before",
+            "holdout_error_after", "evidence_seq_max", "reasons_json",
+            "approval_id", "reverts_calibration_id", "release_id",
+            "rollback_criteria_json", "shadow_json", "sentinel_json",
+            "cumulative_drift", "movement", "record_hash",
+        ],
+    },
+    "component_releases": {
+        "content": [
+            "release_id", "component_id", "created_at_ms",
+            "manifest_json", "manifest_sha256", "stage",
+            "approval_id", "parent_release_id",
+        ],
+    },
+    "component_sentinel_runs": {
+        "content": [
+            "run_id", "component_id", "created_at_ms", "params_hash",
+            "cases_n", "passed", "failed", "failures_json",
+            "golden_version", "golden_sha256",
+        ],
+    },
 }
 
 # Content fields hashed into record_hash, per table. The hash pins the
@@ -469,6 +548,25 @@ _HASH_CONTENT = {
     ],
     "sentinel_runs": [
         "run_id", "created_at_ms", "weights_hash", "thresholds_json",
+        "cases_n", "passed", "failed", "failures_json",
+        "golden_version", "golden_sha256",
+    ],
+    "component_calibrations": [
+        "calibration_id", "component_id", "kind", "created_at_ms",
+        "params_before_json", "params_after_json", "sample_size",
+        "error_before", "error_after", "holdout_error_before",
+        "holdout_error_after", "evidence_seq_max", "reasons_json",
+        "approval_id", "reverts_calibration_id", "release_id",
+        "rollback_criteria_json", "shadow_json", "sentinel_json",
+        "cumulative_drift", "movement",
+    ],
+    "component_releases": [
+        "release_id", "component_id", "created_at_ms",
+        "manifest_json", "manifest_sha256", "stage", "approval_id",
+        "parent_release_id",
+    ],
+    "component_sentinel_runs": [
+        "run_id", "component_id", "created_at_ms", "params_hash",
         "cases_n", "passed", "failed", "failures_json",
         "golden_version", "golden_sha256",
     ],
@@ -610,6 +708,65 @@ def initialize(db_path):
                 ("weights/1", "weights/1", content["created_at_ms"],
                  manifest_json, content["manifest_sha256"], "live",
                  None, None, content["record_hash"], None, None))
+        # Seed one component_state row per profile in
+        # components.COMPONENTS (per-component calibration state:
+        # params, per-component evidence checkpoint, drift budget,
+        # kill/freeze, release, golden pin). Existing rows are left
+        # alone; new keys are merged in like the global state above.
+        from .components import COMPONENTS as _COMPONENTS
+        from pathlib import Path as _Path
+        for _cid, _profile in _COMPONENTS.items():
+            _row = conn.execute(
+                "SELECT value_json FROM component_state "
+                "WHERE component_id=?", (_cid,)).fetchone()
+            _params = {p["name"]: p["value"]
+                       for p in _profile["parameters"]}
+            _golden_sha = None
+            _golden_version = None
+            if _profile.get("golden_file"):
+                _gpath = (_Path(__file__).resolve().parent
+                          / _profile["golden_file"])
+                if _gpath.exists():
+                    _raw = _gpath.read_bytes()
+                    _golden_sha = sha256_bytes(_raw)
+                    try:
+                        _golden_version = json.loads(
+                            _raw.decode("utf-8")).get("version")
+                    except ValueError:
+                        _golden_version = None
+            _default = {
+                "params": dict(_params),
+                "baseline_params": dict(_params),
+                "last_evidence_seq": 0,
+                "last_calibration_id": None,
+                "cumulative_drift": 0.0,
+                "drift_budget": 0.50,
+                "killed": False,
+                "kill_reason": None,
+                "frozen": False,
+                "freeze_reason": None,
+                "release_id": "%s/v1" % _cid,
+                "golden_sha256": _golden_sha,
+                "golden_version": _golden_version,
+                "last_heartbeat_ms": None,
+                "deadman_days": 7,
+            }
+            if _row is None:
+                conn.execute(
+                    "INSERT INTO component_state VALUES(?, ?)",
+                    (_cid, canonical_json(_default)))
+            else:
+                _state = json.loads(_row["value_json"])
+                _changed = False
+                for _key, _value in _default.items():
+                    if _key not in _state:
+                        _state[_key] = _value
+                        _changed = True
+                if _changed:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO component_state "
+                        "VALUES(?, ?)",
+                        (_cid, canonical_json(_state)))
         conn.commit()
     finally:
         conn.close()
@@ -657,6 +814,232 @@ def _set_state(conn, state):
         (canonical_json(state),))
 
 
+def get_component_state(db_path, component_id):
+    """The per-component state dict (params, checkpoint, drift,
+    kill/freeze, release, golden pin). Raises when unseeded."""
+    conn = connect(db_path)
+    try:
+        row = conn.execute(
+            "SELECT value_json FROM component_state "
+            "WHERE component_id=?", (component_id,)).fetchone()
+        if row is None:
+            raise RuntimeError(
+                "component state missing for %r — run initialize()"
+                % component_id)
+        return json.loads(row["value_json"])
+    finally:
+        conn.close()
+
+
+def update_component_state(db_path, component_id, **kwargs):
+    """Merge keys into one component's state. Returns it."""
+    conn = connect(db_path)
+    try:
+        row = conn.execute(
+            "SELECT value_json FROM component_state "
+            "WHERE component_id=?", (component_id,)).fetchone()
+        if row is None:
+            raise RuntimeError(
+                "component state missing for %r — run initialize()"
+                % component_id)
+        state = json.loads(row["value_json"])
+        state.update(kwargs)
+        conn.execute(
+            "INSERT OR REPLACE INTO component_state VALUES(?, ?)",
+            (component_id, canonical_json(state)))
+        conn.commit()
+        return state
+    finally:
+        conn.close()
+
+
+def list_component_states(db_path):
+    """All per-component states, as {component_id: state}."""
+    conn = connect(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT component_id, value_json FROM component_state"
+            ).fetchall()
+        return {r["component_id"]: json.loads(r["value_json"])
+                for r in rows}
+    finally:
+        conn.close()
+
+
+def record_component_calibration(db_path, content, link_ledger=True):
+    """Insert one component_calibrations row (already a dict with
+    the content fields; record_hash is computed here). Returns the
+    stored row. Mirrors the calibrations insert pattern."""
+    content = dict(content)
+    content["record_hash"] = compute_record_hash(
+        "component_calibrations", content)
+    conn = connect(db_path)
+    try:
+        columns = ", ".join(content.keys())
+        placeholders = ", ".join("?" * len(content))
+        conn.execute(
+            "INSERT INTO component_calibrations(%s) VALUES(%s)"
+            % (columns, placeholders), tuple(content.values()))
+        conn.commit()
+        if link_ledger:
+            _link(conn, db_path, "component_calibrations",
+                  content["calibration_id"],
+                  "calibration.component_applied",
+                  {"calibration_id": content["calibration_id"],
+                   "component_id": content["component_id"],
+                   "kind": content["kind"],
+                   "release_id": content.get("release_id")},
+                  link_ledger)
+        row = conn.execute(
+            "SELECT * FROM component_calibrations "
+            "WHERE calibration_id=?",
+            (content["calibration_id"],)).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def list_component_calibrations(db_path, component_id=None, limit=50):
+    conn = connect(db_path)
+    try:
+        if component_id:
+            rows = conn.execute(
+                "SELECT * FROM component_calibrations "
+                "WHERE component_id=? ORDER BY created_at_ms DESC "
+                "LIMIT ?", (component_id, limit)).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM component_calibrations "
+                "ORDER BY created_at_ms DESC LIMIT ?",
+                (limit,)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def add_component_release(db_path, component_id, version, manifest,
+                          stage, approval_id=None,
+                          parent_release_id=None, link_ledger=True):
+    """Add one component_releases row. ``version`` is the full
+    release id ("<component>/v<N>"). Returns the row."""
+    conn = connect(db_path)
+    try:
+        created = now_ms()
+        manifest_json = canonical_json(manifest)
+        content = {
+            "release_id": version,
+            "component_id": component_id,
+            "created_at_ms": created,
+            "manifest_json": manifest_json,
+            "manifest_sha256": sha256_bytes(manifest_json.encode()),
+            "stage": stage,
+            "approval_id": approval_id,
+            "parent_release_id": parent_release_id,
+        }
+        content["record_hash"] = compute_record_hash(
+            "component_releases", content)
+        conn.execute(
+            "INSERT INTO component_releases VALUES(?,?,?,?,?,?,?,?,"
+            "?,?,?)",
+            (version, component_id, created, manifest_json,
+             content["manifest_sha256"], stage, approval_id,
+             parent_release_id, content["record_hash"], None, None))
+        conn.commit()
+        _link(conn, db_path, "component_releases", version,
+              "calibration.component_release_created",
+              {"release_id": version, "component_id": component_id,
+               "stage": stage,
+               "manifest_sha256": content["manifest_sha256"]},
+              link_ledger)
+        row = conn.execute(
+            "SELECT * FROM component_releases WHERE release_id=?",
+            (version,)).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def list_component_releases(db_path, component_id=None, limit=50):
+    conn = connect(db_path)
+    try:
+        if component_id:
+            rows = conn.execute(
+                "SELECT * FROM component_releases WHERE component_id=?"
+                " ORDER BY created_at_ms DESC LIMIT ?",
+                (component_id, limit)).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM component_releases ORDER BY "
+                "created_at_ms DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def record_component_sentinel_run(db_path, component_id, result,
+                                  link_ledger=True):
+    """Store one per-component golden evaluation. ``result`` is the
+    golden_evaluate dict plus params_hash / golden_version /
+    golden_sha256. Returns the row."""
+    conn = connect(db_path)
+    try:
+        run_id = new_id("csen")
+        created = now_ms()
+        content = {
+            "run_id": run_id,
+            "component_id": component_id,
+            "created_at_ms": created,
+            "params_hash": result["params_hash"],
+            "cases_n": result["cases_n"],
+            "passed": result["passed"],
+            "failed": result["failed"],
+            "failures_json": canonical_json(result["failures"]),
+            "golden_version": result["golden_version"],
+            "golden_sha256": result["golden_sha256"],
+        }
+        content["record_hash"] = compute_record_hash(
+            "component_sentinel_runs", content)
+        conn.execute(
+            "INSERT INTO component_sentinel_runs VALUES(?,?,?,?,?,"
+            "?,?,?,?,?,?,?,?)",
+            (run_id, component_id, created, content["params_hash"],
+             content["cases_n"], content["passed"],
+             content["failed"], content["failures_json"],
+             content["golden_version"], content["golden_sha256"],
+             content["record_hash"], None, None))
+        conn.commit()
+        _link(conn, db_path, "component_sentinel_runs", run_id,
+              "calibration.component_sentinel_run",
+              {"run_id": run_id, "component_id": component_id,
+               "passed": content["passed"],
+               "failed": content["failed"],
+               "cases_n": content["cases_n"]},
+              link_ledger)
+        row = conn.execute(
+            "SELECT * FROM component_sentinel_runs WHERE run_id=?",
+            (run_id,)).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def list_component_sentinel_runs(db_path, component_id=None, limit=20):
+    conn = connect(db_path)
+    try:
+        if component_id:
+            rows = conn.execute(
+                "SELECT * FROM component_sentinel_runs "
+                "WHERE component_id=? ORDER BY created_at_ms DESC "
+                "LIMIT ?", (component_id, limit)).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM component_sentinel_runs ORDER BY "
+                "created_at_ms DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
 def _link(conn, db_path, table, record_id, event_type, payload,
           link_ledger):
     """Append the ledger event for a record; return (event_id, hash)."""
@@ -681,6 +1064,9 @@ def _id_column(table):
         "review_proposals": "proposal_id",
         "releases": "release_id",
         "sentinel_runs": "run_id",
+        "component_calibrations": "calibration_id",
+        "component_releases": "release_id",
+        "component_sentinel_runs": "run_id",
     }[table]
 
 
@@ -1162,7 +1548,9 @@ def verify_store(db_path):
         for table in _HASH_CONTENT:
             id_col = _id_column(table) if table in (
                 "decisions", "outcomes", "evidence", "calibrations",
-                "review_proposals", "releases", "sentinel_runs") else None
+                "review_proposals", "releases", "sentinel_runs",
+                "component_calibrations", "component_releases",
+                "component_sentinel_runs") else None
             if id_col is None:
                 continue
             rows = conn.execute(

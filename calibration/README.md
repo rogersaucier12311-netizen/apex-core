@@ -1,8 +1,8 @@
 # Calibration loop — routing feedback, research, and continuous update
 
-**Status: STAGED, UNCALIBRATED.** The loop is built and tested (35/35
-tests pass), but no real routing-outcome data exists yet — the first
-real calibration cannot happen until at least 30 checked outcomes
+**Status: STAGED, UNCALIBRATED.** The loop is built and tested (71/71
+tests pass — 35 router + 36 per-component), but no real routing-outcome
+data exists yet — the first real calibration cannot happen until at least 30 checked outcomes
 accumulate. Until then the scorer stays on XOVEI Router Score v1.0
 weights. Do not call the router calibrated.
 
@@ -33,10 +33,15 @@ either.
 | `counterfactual.py` | Replay + SNIPS off-policy evaluation, epsilon-greedy and Thompson-sampling exploration. |
 | `sentinel.py` | Frozen golden routing set (25 seed cases) + the scorer mirror used to evaluate proposed weights. |
 | `calibrator.py` | The update rules: proposal, gates, auto-apply, REVIEW, rollback, freeze/kill. |
-| `report.py` | The research report (per-factor value, per-bucket accuracy, reliability, drift, PGR, label delay, monitoring). |
-| `cli.py` | The runner: `init`, `route`, `route-atom`, `record-outcome`, `record-evidence`, `check`, `calibrate`, `apply-review`, `issue-approval`, `rollback`, `report`, `status`, `golden`, `heartbeat-check`, `kill`/`unkill`, `freeze`/`unfreeze`, `backup`. |
+| `components.py` | Per-component profiles (registry, parameters, evaluators, template, future components). |
+| `component_calibrator.py` | The generic per-component engine: coordinate search, the same gates per component, monitoring-only handling, component rollback/review, per-component golden checks, status. |
+| `report.py` | The research report (per-factor value, per-bucket accuracy, reliability, drift, PGR, label delay, monitoring). Per-component sections via `--component` / `--all-components`. |
+| `cli.py` | The runner: `init`, `route`, `route-atom`, `record-outcome`, `record-evidence`, `check`, `calibrate`, `apply-review`, `issue-approval`, `rollback`, `report`, `status`, `golden`, `heartbeat-check`, `kill`/`unkill`, `freeze`/`unfreeze`, `backup`, `components`. `check` / `calibrate` / `report` / `status` / `golden` / `rollback` / `kill` / `freeze` accept `--component` (default `router`). |
 | `golden/golden_routing.json` | The frozen golden set, v1 (25 cases). Grows only via `golden add`. |
+| `golden/extractor.json`, `golden/dual_db.json`, `golden/graph_engine.json` | Per-component golden sets, v1 (8 / 4 / 5 cases). Grows only via `golden add --component <id>`. |
+| `golden/safe_run.json`, `golden/handoff_core.json` | Monitoring sentinel files (safe-run T9/T10 expectations, handoff-core test_router_gate + chain-invalid alert). Evaluated for monitoring, never gating an auto-apply (there is none). |
 | `tests/test_calibration.py` | 35 tests. Run: `python3 -m unittest calibration.tests.test_calibration` from the repo root. |
+| `tests/test_components.py` | 36 tests. Run: `python3 -m unittest calibration.tests.test_components` from the repo root. Full suite: `python3 -m unittest discover -s calibration/tests` (71 tests). |
 
 ## How the loop works
 
@@ -460,3 +465,180 @@ human + sentinel stay the anchor).
 - **Core `events` table triggers.** The calibration tables are
   trigger-protected; the core ledger table is not (modifying
   handoff-core is out of scope here).
+
+## Per-component calibration (Roger, 2026-12-01 23:36 EST)
+
+"i want the continuous update and upgrade system to be applied to
+every aspect of the AGIOS build individually." Each component gets
+its OWN loop — own tunable parameters, own decisions/outcomes, own
+golden cases, own calibration state (`component_state`), own
+releases (`<component>/v<N>`), own calibration history, own
+evidence checkpoint — with the SAME gates as the router loop,
+applied per component. No shared pool: calibrating one component
+never moves another, and a freeze/kill on one never affects another
+or the router. The router loop is untouched (`calibrator.py`
+behaviour is unchanged; the 35 router tests still pass).
+
+### Components and parameters
+
+Sources below are `file:line`, verified against the real code
+2026-12-02. `step` is the max absolute move per update;
+`tighten` is the direction that tightens safety (a move the other
+way goes to REVIEW, never auto-applies).
+
+**router** (tunable, descriptive profile only — points at the
+existing calibrator; the loop is NOT reimplemented). No parameters
+here; weights/thresholds live in the router loop. Golden:
+`golden/golden_routing.json`.
+
+**extractor** (tunable). Decision: atom kept / flagged defensive.
+Outcome: human/downstream judgement (clean vs flagged).
+
+| Parameter | Value | Type | Range | Step | Tighten | Source |
+|---|---|---|---|---|---|---|
+| max_chunk_chars | 1800 | int | 200–10000 | 100 | – | `extractor/extractor.py:141` |
+| min_atom_chars | 20 | int | 1–200 | 5 | up | `extractor/extractor.py:142` |
+| max_atom_chars (flag-only) | 4000 | int | 500–20000 | 250 | down | `extractor/extractor.py:143` |
+| word_boundary_window | 100 | int | 0–500 | 25 | – | `extractor/extractor.py:224` |
+| enc_garbage_threshold | 0.02 | float | 0–0.20 | 0.01 | down | `extractor/extractor.py:332` |
+| control_chars_threshold | 0.05 | float | 0–0.30 | 0.01 | down | `extractor/extractor.py:334-335` |
+| boilerplate_threshold | 0.5 | float | 0.1–0.95 | 0.05 | down | `extractor/extractor.py:340-343` |
+| single_token_min | 10 | int | 3–50 | 2 | down | `extractor/extractor.py:345` |
+| alpha_min_fraction | 0.15 | float | 0–0.6 | 0.05 | up | `extractor/extractor.py:347-348` |
+
+REVIEW-only (never auto-tuned): DEFINITION window 200 chars /
+length < 600 (`:290`), type keyword rules + precedence order
+(`:274-309`), heading split `#{1,6}` (`:203`). FIXED, never tune:
+CHECKPOINT_VERSION, the id formula `atom_+sha256(canonical)[:16]`
+(`:164`), PDF parsing bounds. Golden: `golden/extractor.json`
+(8 cases: quality-rule, chunk, atom-length). Evidence sources:
+`extractor_check` (params, min 5, trust 0.8), `user_override`,
+`benchmark`.
+
+**dual-db** (tunable). Decision: ingest batching / search
+truncation. Outcome: read-back / ingest check (complete vs
+truncated, ok vs partial).
+
+| Parameter | Value | Type | Range | Step | Tighten | Source |
+|---|---|---|---|---|---|---|
+| batch_size (0 = whole file) | 0 | int | 0–100000 | 100 | – | `dual-db/dual_db.py:551` |
+| search_limit | 20 | int | 1–200 | 5 | – | `dual-db/dual_db.py:713` |
+
+`batch_size` 0 is the code's `None` default (whole file as one
+batch); min 1 when set (`dual_db.py:581`). REVIEW-only: timeouts
+30.0 s / 30000 ms (`:235`, `:239`), WAL / synchronous=NORMAL
+(`:237-238`), FTS5 unicode61 tokenizer + default BM25
+(`:102-103`). FIXED: SCHEMA_VERSION `dualdb-1`, id formula `[:16]`
+(`:179`), 64-hex source hash, gap-free seq, supersedes-must-exist,
+INSERT OR IGNORE dedup, hash-chain envelope. Golden:
+`golden/dual_db.json` (4 cases). Evidence sources: `db_health`
+(params, min 5, trust 0.8), `user_override`, `benchmark`.
+
+**graph-engine** (tunable). Decision: mentions edge added /
+traversal reachability. Outcome: human/downstream judgement
+(edge / reachability right or wrong).
+
+| Parameter | Value | Type | Range | Step | Tighten | Source |
+|---|---|---|---|---|---|---|
+| rare_word_min_len | 8 | int | 4–20 | 1 | up | `graph-engine/graph_engine/linking.py:56` |
+| max_holders_for_edge | 2 | int | 2–5 | 1 | down | `graph-engine/graph_engine/linking.py:117` |
+| traverse_depth | 3 | int | 0–10 | 1 | down | `graph-engine/graph_engine/graph.py:111` |
+
+At the v1 value 2, `max_holders_for_edge` IS the exactly-2-holders
+rule (edge iff 2 ≤ holders ≤ max). FIXED: duplicate gate ≥ 2,
+chain min 2 members, relations set, id regex/formulas,
+supersedes manual-only (never auto-invent a supersession
+heuristic). Golden: `golden/graph_engine.json` (5 cases). Evidence
+sources: `graph_check` (params, min 5, trust 0.8),
+`user_override`, `benchmark`.
+
+**safe-run** (monitoring-only — NO safely auto-tunable
+parameter). The guard is binary (any match → refuse); the detector
+recommendation threshold is exactly 0 changed files and its
+extension set + 15-pattern list are categorical/safety-critical.
+Tracked: refusal rate + reason, stale-lock removals, stage
+success/fail + duration (from `stage_run_history.jsonl`), detector
+count series (added/changed/deleted/skipped/unchanged),
+recommendation distribution, C-709 signature recurrence
+(skipped > 0 while deleted = 0, or deleted spikes). Alert:
+`c709_recurrence` (skipped-only run demanding a full stage 1, or
+≥ 10 deletions), `stage_failed`, `refusal_rate_high`. Golden
+(monitoring only): `golden/safe_run.json` (T9/T10 expectations +
+C-709 case). Evidence sources: `safe_run_check` (gates, min 5,
+trust 0.8), `audit_finding`.
+
+**handoff-core** (monitoring-only — NO safely auto-tunable
+parameter). The XOVEI profile weights are advisory placeholders
+with NO recorded outcomes (`route()` is pure, writes nothing — a
+weight change is unmeasurable); the approval TTL (default 900,
+bounds 1..86400, `approvals.py:6-7`) is security posture and
+expiry rejections are not logged. Tracked: XOVEI decision
+distribution (ROUTE_PROPOSAL vs ABSTAIN), approval issuance vs
+ApprovalRequired rejection counts, task lifecycle counts + dwell
+times by status, health_report counts, chain validity, FK
+violations, duplicate-source rate. Alerts: `chain_invalid`,
+`fk_violation`, `duplicate_rate_high`. Golden (monitoring only):
+`golden/handoff_core.json` (test_router_gate + chain-invalid
+case). Evidence sources: `core_health` (gates, min 5, trust 0.8),
+`ledger_pattern`.
+
+### How to run each component's loop
+
+```sh
+python3 -m calibration.cli check --db state/continuity.db --component extractor
+python3 -m calibration.cli calibrate --db state/continuity.db --component extractor
+python3 -m calibration.cli report --db state/continuity.db --component extractor
+python3 -m calibration.cli status --db state/continuity.db --component extractor
+python3 -m calibration.cli components --db state/continuity.db   # cross-component view
+python3 -m calibration.cli golden list --db state/continuity.db --component extractor
+python3 -m calibration.cli golden add --db state/continuity.db --component extractor --file case.json
+python3 -m calibration.cli rollback --db state/continuity.db --component extractor --dry-run
+```
+
+Omit `--component` (default `router`) for the router loop's exact
+existing behaviour. Per-component heartbeats use job
+`calibration-loop:<component>` (daily); the dead-man's switch is
+per component (7 days). `kill` / `freeze` / `unkill` / `unfreeze`
+also accept `--component` and affect only that component.
+
+Component evidence is recorded with kind `<component>_check`
+(e.g. `extractor_check`) and judged by a generic component judge
+reading payload verdict/outcome labels (correct/wrong/pass/fail),
+with the same disqualification rules as the router path (stale
+> 90 days, provenance `router` excluded from calibration,
+self-confirmation recorded as disqualified, never silently
+dropped). A payload may instead carry `expected` +
+`params_at_decision`, from which the verdict is computed with the
+component's own `decide()` rule. `check --component <id>` judges
+only that component's evidence; the router path is unchanged when
+no filter is given.
+
+### The template for future components
+
+`components.py` carries `TEMPLATE_PROFILE` (copy it, fill every
+field) and `register_component(profile)` (validates; raises on
+duplicate/malformed, mirroring `registry.register_source`).
+`FUTURE_COMPONENTS` records what Tri-Ladderal and ACLS profiles
+will need once built — they are NOT built yet and are NOT
+registered as active. Tri-Ladderal: pairing outcomes recorded as
+evidence; the KNOWN shape register stays FIXED. ACLS: the
+mechanism chosen + allow/deny outcomes logged; expect
+monitoring-only (access control is security posture) with
+tightening-only REVIEW proposals.
+
+### Open gaps (carried, not fixed here)
+
+- **Safe-run refusals are NOT currently logged** by the guard, so
+  refusal counts in `safe_run_check` evidence are under-counted
+  until the guard logs them. Recorded in the `safe_run_check`
+  registry entry.
+- **Handoff-core routing outcomes are NOT recorded**: `route()` is
+  pure and writes nothing, and downstream task outcomes are not
+  logged in the event ledger. Prerequisite for any future
+  handoff-core tuning: log each routing decision + downstream task
+  outcome in the event ledger. Recorded in the `core_health`
+  registry entry and the handoff-core profile.
+- **No real component outcome data yet.** Every component is
+  UNCALIBRATED (v1 params) until ≥ 30 checked outcomes per
+  component accumulate. Golden cases are seeded from the
+  components' existing tests, not from field failures yet.

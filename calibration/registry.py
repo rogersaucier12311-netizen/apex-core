@@ -29,8 +29,10 @@ must name a registered source.
 
 # What a source may inform. The calibrator enforces the auto-apply
 # boundary separately (weights/thresholds only); the registry states the
-# full permission surface.
-MAY_CHANGE = ("weights", "thresholds", "bucket_keywords", "gates", "defaults")
+# full permission surface. "params" is the per-component analogue of
+# weights/thresholds: a component's own tunable parameters.
+MAY_CHANGE = ("weights", "thresholds", "bucket_keywords", "gates",
+              "defaults", "params")
 
 EVIDENCE_SOURCES = {
     "routing_outcome": {
@@ -179,6 +181,71 @@ EVIDENCE_SOURCES = {
             "Provenance unknown, or its label definition differs from "
             "the scorer's (e.g. its 'correct bucket' means something "
             "else than the build map's buckets)."
+        ),
+    },
+    "graph_check": {
+        "name": "Graph-engine outputs + correctness",
+        "description": (
+            "Graph-engine runs and their measured correctness: "
+            "mentions edges added or missed, traversal reachability "
+            "judged against the expected neighbourhood. Speaks to the "
+            "graph-engine component's parameters, never to routing "
+            "weights."
+        ),
+        "may_change": ["params"],
+        "trust_weight": 0.8,
+        "min_sample": 5,
+        "disqualify_if": (
+            "The check names no atom set / run id, or the expected "
+            "edge set is not reproducible (same atoms, different "
+            "expected edges with no rule change recorded)."
+        ),
+    },
+    "safe_run_check": {
+        "name": "Safe-run guard + detector checks",
+        "description": (
+            "Guarded stage runs and source-change detector reports: "
+            "refusals and their reasons, stale-lock removals, stage "
+            "success/fail and duration, detector count series "
+            "(added/changed/deleted/skipped/unchanged) and the "
+            "recommendation. Monitoring-only: the guard and detector "
+            "are safety-critical, so this source informs gates via "
+            "REVIEW, never an auto-applied parameter change. Note the "
+            "open gap: refusals are NOT currently logged by the "
+            "guard, so refusal counts in this source are "
+            "under-counted until the guard logs them."
+        ),
+        "may_change": ["gates"],
+        "trust_weight": 0.8,
+        "min_sample": 5,
+        "disqualify_if": (
+            "The run has no stage name / report id, or the detector "
+            "report is missing its count fields."
+        ),
+    },
+    "core_health": {
+        "name": "Handoff Core health + routing distribution",
+        "description": (
+            "Handoff Core health: XOVEI decision distribution "
+            "(ROUTE_PROPOSAL vs ABSTAIN), approval issuance vs "
+            "ApprovalRequired rejections, task lifecycle counts and "
+            "dwell times, health_report counts, chain validity, "
+            "foreign-key violations, duplicate-source rate. "
+            "Monitoring-only: the core's XOVEI weights are advisory "
+            "placeholders with no recorded outcomes, so this source "
+            "informs gates via REVIEW, never an auto-applied change. "
+            "Note the open gap: routing decisions and their "
+            "downstream task outcomes are NOT currently recorded in "
+            "the event ledger, so decision distribution here is "
+            "counted from health reports, not from a decision log."
+        ),
+        "may_change": ["gates"],
+        "trust_weight": 0.8,
+        "min_sample": 5,
+        "disqualify_if": (
+            "The health report names no database state, or the "
+            "ledger chain failed verification over the window the "
+            "report covers."
         ),
     },
 }

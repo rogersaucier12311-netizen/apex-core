@@ -155,8 +155,15 @@ def _rollback_criteria_status(db_path, dataset):
     return out
 
 
-def collect_report(db_path):
-    """Collect every report section as a dict."""
+def collect_report(db_path, component=None, all_components=False):
+    """Collect every report section as a dict.
+
+    ``component`` adds a "per_component" section for one component
+    (its metrics, error, drift, calibration history, open
+    proposals). ``all_components`` adds a "components_overview"
+    section with the cross-component status of every component.
+    With neither, the report is exactly the router report as before.
+    """
     state = get_state(db_path)
     dataset = calibrator_mod.build_checked_dataset(db_path)
     candidate_rows = [r for r in dataset if r["kind"] == "candidate"]
@@ -281,7 +288,7 @@ def collect_report(db_path):
         platt_json = last.get("platt_json")
         if platt_json:
             platt_note = json.loads(platt_json)
-    return {
+    result = {
         "state": {
             "balanced_weights": state["balanced_weights"],
             "thresholds": state["thresholds"],
@@ -330,6 +337,86 @@ def collect_report(db_path):
         "rollback_criteria": rollback_status,
         "platt_last_calibration": platt_note,
     }
+    if component is not None:
+        result["per_component"] = _component_section(
+            db_path, component)
+    if all_components:
+        from . import component_calibrator as comp_cal
+        result["components_overview"] = comp_cal.all_components_status(
+            db_path)
+    return result
+
+
+def _component_section(db_path, component_id):
+    """One component's report section (per-component metrics,
+    error, drift, calibration history, open proposals), reusing
+    the per-bucket block shape."""
+    from . import component_calibrator as comp_cal
+    from . import components as components_mod
+    from .store import (get_component_state,
+                        list_component_calibrations)
+    profile = components_mod.get_component(component_id)
+    if profile is None:
+        raise ValueError("unknown component: %r" % component_id)
+    status = comp_cal.component_status(db_path, component_id)
+    dataset = comp_cal.build_component_dataset(db_path, component_id)
+    state = get_component_state(db_path, component_id)
+    params = dict(state["params"])
+    error = components_mod.error_under(component_id, params, dataset)
+    history = [{
+        "calibration_id": r["calibration_id"],
+        "kind": r["kind"],
+        "created_at_ms": r["created_at_ms"],
+        "params_after": json.loads(r["params_after_json"]),
+        "sample_size": r["sample_size"],
+        "error_before": r["error_before"],
+        "error_after": r["error_after"],
+        "holdout_error_before": r["holdout_error_before"],
+        "holdout_error_after": r["holdout_error_after"],
+        "release_id": r.get("release_id"),
+        "reverts": r.get("reverts_calibration_id"),
+    } for r in list_component_calibrations(
+        db_path, component_id=component_id)]
+    drift = calibrator_mod.check_drift(db_path, dataset)
+    conn = connect(db_path)
+    try:
+        proposals = conn.execute(
+            "SELECT * FROM review_proposals WHERE status='open' "
+            "AND scope=? ORDER BY created_at_ms DESC",
+            ("calibration:%s" % component_id,)).fetchall()
+        proposals = [dict(p) for p in proposals]
+    finally:
+        conn.close()
+    section = {
+        "component_id": component_id,
+        "kind": profile["kind"],
+        "params": params,
+        "release_id": status["release_id"],
+        "cumulative_drift": status["cumulative_drift"],
+        "drift_budget": status["drift_budget"],
+        "killed": status["killed"],
+        "frozen": status["frozen"],
+        "n_checked": len(dataset),
+        "n_checked_since_last_calibration":
+            status["n_checked_since_last_calibration"],
+        "error": error["error"],
+        "drift": drift,
+        "calibration_history": history,
+        "open_proposals": [{
+            "proposal_id": p["proposal_id"],
+            "action_type": p["action_type"],
+            "scope": p["scope"],
+            "parameters": json.loads(p["parameters_json"]),
+            "plan_hash": p["plan_hash"],
+            "evidence_seq_max": p["evidence_seq_max"],
+        } for p in proposals],
+    }
+    if profile["kind"] == "monitoring-only":
+        section["metrics"] = components_mod.monitoring_metrics(
+            component_id, dataset)
+        section["alerts"] = components_mod.monitoring_alerts(
+            component_id, [r["payload"] for r in dataset])
+    return section
 
 
 def _counterfactual_section(db_path, dataset):
@@ -443,10 +530,11 @@ def _counterfactual_section(db_path, dataset):
     }
 
 
-def print_report(db_path):
+def print_report(db_path, component=None, all_components=False):
     """Render the report as plain text."""
     refresh_monitoring(db_path)
-    rep = collect_report(db_path)
+    rep = collect_report(db_path, component=component,
+                         all_components=all_components)
     lines = []
     lines.append("CALIBRATION RESEARCH REPORT")
     lines.append("===========================")
@@ -504,6 +592,72 @@ def print_report(db_path):
     else:
         lines.append("  (no checked bucket rows yet)")
     lines.append("")
+    if "per_component" in rep:
+        section = rep["per_component"]
+        lines.append("Per-component: %s (%s)"
+                     % (section["component_id"], section["kind"]))
+        lines.append("  Params: %s" % json.dumps(
+            section["params"], sort_keys=True))
+        lines.append("  Release: %s | cumulative drift %.3f / budget "
+                     "%.2f" % (section["release_id"],
+                               section["cumulative_drift"] or 0.0,
+                               section["drift_budget"] or 0.0))
+        if section["killed"]:
+            lines.append("  KILLED")
+        if section["frozen"]:
+            lines.append("  FROZEN")
+        lines.append("  Checked: %d (%d since last calibration); "
+                     "error %s"
+                     % (section["n_checked"],
+                        section["n_checked_since_last_calibration"],
+                        ("%.3f" % section["error"])
+                        if section["error"] is not None else "n/a"))
+        lines.append("  Drift: PSI %s (%s), DDM %s"
+                     % (("%.3f" % section["drift"]["psi"])
+                        if section["drift"]["psi"] is not None else "n/a",
+                        section["drift"]["psi_band"],
+                        section["drift"]["ddm"]["status"]))
+        if "metrics" in section:
+            lines.append("  Metrics: %s" % json.dumps(
+                section["metrics"], sort_keys=True, default=str))
+            lines.append("  Alerts: %s" % json.dumps(
+                section["alerts"], sort_keys=True, default=str))
+        lines.append("  Calibration history (%d):"
+                     % len(section["calibration_history"]))
+        for entry in section["calibration_history"][:10]:
+            lines.append("    %s %s err %.3f -> %.3f n=%d release %s"
+                         % (entry["calibration_id"][:12],
+                            entry["kind"],
+                            entry["error_before"]
+                            if entry["error_before"] is not None else -1,
+                            entry["error_after"]
+                            if entry["error_after"] is not None else -1,
+                            entry["sample_size"],
+                            entry["release_id"]))
+        lines.append("  Open proposals for this component: %d"
+                     % len(section["open_proposals"]))
+        for proposal in section["open_proposals"]:
+            lines.append("    %s %s %s" % (
+                proposal["proposal_id"][:12],
+                proposal["action_type"],
+                json.dumps(proposal["parameters"],
+                           sort_keys=True)[:160]))
+        lines.append("")
+    if "components_overview" in rep:
+        lines.append("Components overview:")
+        for status in rep["components_overview"]:
+            lines.append("  %-14s %-15s %-16s drift %.3f/%.2f "
+                         "checked+%d killed=%s frozen=%s open=%d "
+                         "last=%s" % (
+                             status["component_id"], status["kind"],
+                             status["release_id"],
+                             status["cumulative_drift"] or 0.0,
+                             status["drift_budget"] or 0.0,
+                             status["n_checked_since_last_calibration"],
+                             status["killed"], status["frozen"],
+                             status["open_proposals"],
+                             (status["last_calibration_id"] or "none")[:12]))
+        lines.append("")
     lines.append("Drift: PSI %s (%s), DDM %s"
                  % (("%.3f" % rep["drift"]["psi"])
                     if rep["drift"]["psi"] is not None else "n/a",

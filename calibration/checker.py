@@ -275,6 +275,53 @@ def disqualified_reason(source_id, row, payload,
     return None
 
 
+def _judge_component_evidence(component_id, row, payload):
+    """Judge one "<component>_check" evidence item.
+
+    The payload carries its own verdict label ("correct"/"wrong"/
+    "pass"/"fail", where pass->correct and fail->wrong), or the
+    ground truth ("expected" + "params_at_decision") from which the
+    verdict is computed with the component's own decide() rule.
+    The same disqualification rules as the router path apply:
+    stale items (> 90 days old) and router-provenance items
+    (self-confirmation) are recorded as disqualified, never
+    silently dropped.
+    """
+    from . import components as components_mod
+    now = now_ms()
+    created = row.get("created_at_ms", now)
+    if (now - created) > STALE_OUTCOME_MS:
+        return ("disqualified",
+                "component evidence older than 90 days (stale)")
+    if row.get("provenance") == "router":
+        return ("disqualified",
+                "router-provenance component evidence is excluded "
+                "from calibration (never train on self-assessment)")
+    label = payload.get("verdict") or payload.get("outcome")
+    if label in ("correct", "pass", "success", "confirmed"):
+        return ("correct", "component check labelled correct/pass")
+    if label in ("wrong", "fail", "failure", "incorrect", "refuted"):
+        return ("wrong", "component check labelled wrong/fail")
+    expected = payload.get("expected")
+    params_at = payload.get("params_at_decision")
+    if expected is not None and params_at is not None:
+        got = components_mod.decide(
+            component_id, params_at,
+            {"payload": payload})
+        if got is None:
+            return ("unknown",
+                    "component decide() cannot judge this payload")
+        if got == expected:
+            return ("correct",
+                    "recorded params produced the expected output")
+        return ("wrong",
+                "recorded params produced %r, expected %r"
+                % (got, expected))
+    return ("unknown",
+            "component payload carries no verdict label or "
+            "expected/params pair")
+
+
 def label_delay_stats(db_path):
     """Label-delay statistics (B3: treat label delay explicitly).
 
@@ -321,7 +368,8 @@ def label_delay_stats(db_path):
         conn.close()
 
 
-def check_new(db_path, link_ledger=True):
+def check_new(db_path, link_ledger=True, source_ids=None,
+              component=None):
     """Judge every new outcome and evidence item. Idempotent.
 
     Processes outcomes whose decision has not been judged yet and
@@ -329,12 +377,20 @@ def check_new(db_path, link_ledger=True):
     verdict (or 'disqualified' with a reason) and returns a summary
     dict: counts by verdict and by source. Re-running with nothing new
     changes nothing.
+
+    ``component`` scopes the check to one component: only evidence
+    with kind "<component>_check" is judged (by the generic
+    component judge), and outcomes are skipped entirely — the router
+    path is unchanged when no filter is given. ``source_ids``
+    restricts the evidence judged to those sources.
     """
     from . import ledger as ledger_mod
     conn = connect(db_path)
     summary = {"outcomes_checked": 0, "evidence_checked": 0,
                "correct": 0, "wrong": 0, "pass": 0, "fail": 0,
                "unknown": 0, "disqualified": 0}
+    if component is not None:
+        summary["component"] = component
     try:
         # --- outcomes -------------------------------------------------
         rows = conn.execute(
@@ -342,6 +398,10 @@ def check_new(db_path, link_ledger=True):
             "(SELECT 1 FROM evidence e WHERE e.evidence_id = "
             "'evd_out_' || o.outcome_id) "
             "ORDER BY o.created_at_ms").fetchall()
+        # A component-scoped check judges component evidence only:
+        # outcomes belong to router decisions, never to a component.
+        if component is not None:
+            rows = []
         for row in rows:
             row = dict(row)
             decision = conn.execute(
@@ -434,9 +494,17 @@ def check_new(db_path, link_ledger=True):
             summary["outcomes_checked"] += 1
             summary[verdict if verdict in summary else "unknown"] += 1
         # --- generic evidence -----------------------------------------
-        rows = conn.execute(
-            "SELECT * FROM evidence WHERE status='new' "
-            "ORDER BY created_at_ms").fetchall()
+        _query = "SELECT * FROM evidence WHERE status='new'"
+        _args = []
+        if component is not None:
+            _query += " AND kind=?"
+            _args.append("%s_check" % component)
+        if source_ids:
+            _placeholders = ", ".join("?" * len(source_ids))
+            _query += " AND source_id IN (%s)" % _placeholders
+            _args.extend(source_ids)
+        _query += " ORDER BY created_at_ms"
+        rows = conn.execute(_query, _args).fetchall()
         for row in rows:
             row = dict(row)
             # Skip the outcome-derived rows just inserted above (they
@@ -444,9 +512,17 @@ def check_new(db_path, link_ledger=True):
             if row["status"] != "new":
                 continue
             payload = json.loads(row["payload_json"])
-            reason = disqualified_reason(row["source_id"], row, payload)
+            # A component-scoped check uses the component judge's own
+            # disqualification rules (stale, router provenance) — the
+            # generic per-source rules (run ids, db states) describe
+            # the router's health payloads, not component payloads.
+            reason = None if component is not None else \
+                disqualified_reason(row["source_id"], row, payload)
             if reason is not None:
                 verdict, vreason = "disqualified", reason
+            elif component is not None:
+                verdict, vreason = _judge_component_evidence(
+                    component, row, payload)
             elif row["source_id"] in ("routing_outcome",
                                       "bucket_correction",
                                       "user_override", "benchmark"):
