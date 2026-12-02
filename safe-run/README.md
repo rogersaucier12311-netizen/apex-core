@@ -59,6 +59,59 @@ differ from the originals only in the hunks below (verify with `diff`).
   deletions (or additions/changes) force `FULL_STAGE_1_REQUIRED`.
 - `ROOT` is now `${RSOS_PROJECT}`-overridable for tests; default unchanged.
 
+## Refusal + event logging (staged 2026-12-02, workstream B)
+
+Closes the `safe_run_check` gap in `calibration/registry.py`: guard
+refusals were NOT logged, so refusal counts in that evidence source
+were under-counted. Every guard refusal, stale-lock removal and
+detector report is now one JSON line in
+
+```
+<RSOS_PROJECT>/outputs/manifests/safe_run_events.jsonl
+```
+
+(the same manifests directory as `stage_run_history.jsonl`).
+
+- `bin/rsos_safe_run.sh` — `log_event()` appends a line on each
+  refusal (`guard_refusal`, reason `lock_held` or `active_process`)
+  and on each stale-lock removal (`stale_lock_removed`). Logging is
+  best-effort (`|| true`): a logging failure can never turn a refusal
+  into a run or vice versa. Refusal conditions, exit codes and stdout
+  are unchanged — T5–T7 still prove them.
+- `engines/intake/source_change_detector.py` — `main()` appends one
+  `detector_report` line per run with all count fields
+  (added/changed/deleted/skipped/unchanged) and the recommendation.
+  Also best-effort: a logging failure prints a warning and never
+  fails the detector run.
+- `engines/intake/safe_run_log.py` — the shared record schema, the
+  writer (`append_event` / `new_record`), the reader (`read_events`,
+  skips and counts malformed lines) and `summarize_events()`, which
+  returns refusal counts by reason and by stage — the numbers the
+  calibrator needs.
+
+Record shape (one JSON object per line): `event`, `stage`,
+`reason_code`, `reason`, `created_at`, `report_id`
+(`rep_<uuid hex>`), `detail`; detector reports additionally carry the
+five count fields, `recommendation` and `dropbox_target`.
+
+**How the calibrator reads it** (no `calibration/` change): each line
+maps directly onto one evidence item via
+`calibration.store.record_evidence` —
+
+```python
+record_evidence(db, source_id="safe_run_check",
+                subject_type="stage_run" | "detector_report",
+                subject_id=<stage or report_id>,
+                kind=<event>, payload=<the line's dict>)
+```
+
+which satisfies the registry's `disqualify_if`: every record carries
+a stage name and a report id, and every detector report carries all
+of its count fields. The items are monitoring-only (the registry says
+this source informs gates via REVIEW, never an auto-applied change);
+`checker.judge_health` has no `safe_run_check` branch, so they judge
+`unknown` — counted, never silently dropped.
+
 ## Layout
 
 The staged tree mirrors the RSOS tree, so these two files are drop-in
@@ -70,20 +123,24 @@ safe-run/
   ORIGINAL_SHA256SUMS.txt
   bin/rsos_safe_run.sh
   engines/intake/source_change_detector.py
+  engines/intake/safe_run_log.py
   tests/guard_driver.sh
   tests/test_safe_run.py
+  tests/test_refusal_logging.py
 ```
 
 ## Verify it yourself
 
 ```sh
 cd safe-run
-python3 -m unittest discover -s tests -v   # 10 tests, stdlib only
+python3 -m unittest discover -s tests -v   # 17 tests, stdlib only
 ```
 
 The suite proves both bugs against the original code (T1, T8 reproduce
 them) and proves the fixes (T2–T7, T9–T10), including that the guard
-still refuses a real conflicting process and a live lock file.
+still refuses a real conflicting process and a live lock file, and
+that every refusal, stale-lock removal and detector report is logged
+with the fields the calibrator needs (R1–R7).
 
 ## What this does NOT yet prove
 

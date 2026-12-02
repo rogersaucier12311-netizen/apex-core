@@ -3,8 +3,16 @@ import json
 import hashlib
 import os
 import sqlite3
+import sys
 from pathlib import Path
 from datetime import datetime, timezone
+
+# The event-log writer lives beside this module; make sure the import
+# works whether the detector runs as a script or is loaded by file
+# path (as the tests do).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from safe_run_log import append_event as append_log_event
+from safe_run_log import new_record as new_log_record
 
 # FIX (testability): allow the project root to be overridden for tests.
 # Default is unchanged from the 2026-05-21 original.
@@ -229,6 +237,27 @@ def main():
 
     payload["recommendation"] = recommendation(payload)
     write_outputs(payload)
+
+    # Append one detector_report line to the safe-run event log
+    # (outputs/manifests/safe_run_events.jsonl) so the calibrator's
+    # safe_run_check source can read the detector's count series from
+    # the same file as the guard refusals. Best-effort: a logging
+    # failure must never fail the detector run.
+    try:
+        append_log_event(ROOT, new_log_record(
+            "detector_report", "source_change_detector",
+            reason="Detector report: %s"
+                   % payload["recommendation"]["action"],
+            added_count=payload["added_count"],
+            changed_count=payload["changed_count"],
+            deleted_count=payload["deleted_count"],
+            skipped_count=payload["skipped_count"],
+            unchanged_count=payload["unchanged_count"],
+            recommendation=payload["recommendation"]["action"],
+            dropbox_target=str(DROPBOX)))
+    except Exception as exc:  # noqa: BLE001 - logging must not fail runs
+        print("WARNING: could not append detector report to safe-run "
+              "event log: %s" % exc, file=sys.stderr)
 
     print("SOURCE CHANGE DETECTOR COMPLETE")
     print(f"Added: {payload['added_count']}")

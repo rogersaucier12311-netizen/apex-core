@@ -6,6 +6,12 @@ LOCKDIR="$PROJECT/data/locks"
 LOGDIR="$PROJECT/outputs/logs"
 LOCKFILE="$LOCKDIR/current_stage.lock"
 HISTORY="$PROJECT/outputs/manifests/stage_run_history.jsonl"
+# Refusal/event log (calibration safe_run_check evidence): one JSON line
+# per guard refusal, stale-lock removal and detector report. Same
+# record shape as engines/intake/safe_run_log.py; the guard writes it
+# from bash via log_event() below. Best-effort only — a logging failure
+# must never change whether a stage runs or refuses.
+EVENTS_LOG="$PROJECT/outputs/manifests/safe_run_events.jsonl"
 
 mkdir -p "$LOCKDIR" "$LOGDIR" "$(dirname "$HISTORY")"
 
@@ -60,7 +66,11 @@ clear_stale_lock_if_needed() {
 
   echo "Stale lock found. Removing:"
   cat "$LOCKFILE"
+  LOCK_CONTENTS="$(cat "$LOCKFILE")"
   rm -f "$LOCKFILE"
+  log_event "stale_lock_removed" "stale_lock_removed" \
+    "Stale lock removed; recorded owner pid no longer running." \
+    "$LOCK_CONTENTS"
   return 0
 }
 
@@ -89,6 +99,43 @@ with open("$HISTORY", "a", encoding="utf-8") as f:
 PY
 }
 
+log_event() {
+  # log_event <event> <reason_code> <reason> <detail>
+  # Append one JSON line to $EVENTS_LOG (see safe_run_log.py for the
+  # record shape). Values travel via the environment so quotes and
+  # newlines in the detail survive intact. Best-effort: any failure
+  # here is swallowed so logging can never change guard behaviour.
+  # event: guard_refusal | stale_lock_removed
+  # reason_code: lock_held | active_process | stale_lock_removed
+  SAFE_EVENT_LOG="$EVENTS_LOG" \
+  SAFE_EVENT_KIND="$1" \
+  SAFE_EVENT_REASON_CODE="$2" \
+  SAFE_EVENT_REASON="$3" \
+  SAFE_EVENT_DETAIL="$4" \
+  SAFE_EVENT_STAGE="$STAGE_NAME" \
+  python3 - << 'PY' 2>/dev/null || true
+import json
+import os
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+record = {
+    "event": os.environ["SAFE_EVENT_KIND"],
+    "stage": os.environ["SAFE_EVENT_STAGE"],
+    "reason_code": os.environ.get("SAFE_EVENT_REASON_CODE") or None,
+    "reason": os.environ["SAFE_EVENT_REASON"],
+    "created_at": datetime.now(timezone.utc).isoformat(),
+    "report_id": "rep_" + uuid.uuid4().hex,
+    "detail": os.environ.get("SAFE_EVENT_DETAIL") or "",
+}
+log = Path(os.environ["SAFE_EVENT_LOG"])
+log.parent.mkdir(parents=True, exist_ok=True)
+with open(log, "a", encoding="utf-8") as f:
+    f.write(json.dumps(record) + "\n")
+PY
+}
+
 echo "=== RS OS SAFE RUNNER ==="
 echo "Stage: $STAGE_NAME"
 echo "Command: $CMD"
@@ -103,6 +150,8 @@ if [ -f "$LOCKFILE" ]; then
   active_rsos_processes
   echo
   echo "Do not start another heavy stage until this clears."
+  log_event "guard_refusal" "lock_held" \
+    "Refused: lock file present for a live stage." "$(cat "$LOCKFILE")"
   exit 1
 fi
 
@@ -113,6 +162,8 @@ if [ -n "$ACTIVE" ]; then
   echo
   echo "Refusing to start another stage."
   echo "Use dashboard/watch only, or wait for the current process to finish."
+  log_event "guard_refusal" "active_process" \
+    "Refused: active RSOS process detected." "$ACTIVE"
   exit 1
 fi
 
