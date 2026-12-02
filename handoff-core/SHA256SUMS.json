@@ -1,0 +1,21 @@
+{
+  "README.md": "d69929ce2899c19d3fec8a25c4b23a7d8b754705723f6edfc23065abe9b4199b",
+  "agios/__init__.py": "91447944015cec709e8aa7655f7e9d64e1e4508e7023a57fe3746911c0fc6fed",
+  "agios/aage.py": "6c8ea0f5bbb2acd291e87cf074a7a9e32f5a8893015be513498d665c02159817",
+  "agios/approvals.py": "e05de11e690ac63dbf6e6c67f9c9018c9b32b515df2cd45f508320eef0290d04",
+  "agios/cli.py": "07a321b1101f160565da470de7eb6c48573f8208172fb912d8bcca07898d9fb8",
+  "agios/db.py": "c0ba0c25e6e7e24b46f51d43a7ac03c6638f99c1c1fee7e39faf97da5c2d5b4e",
+  "agios/errors.py": "b1dd22d29f6f54111b6cd0458aec3e8ce29d22235a489c9a2e15b527b195ed25",
+  "agios/events.py": "d3b64bdc36a107ddf97dd1d4ffcbe3d1e168d71aba9b2aa9408fa712917399ad",
+  "agios/graph.py": "22ff7c2c057b32bee0d245259e19634bb7515c55fb519a4f2effd34fe5e471dc",
+  "agios/health.py": "c949054608e01348c87ad94266bf919f4a41c93e11812cd32b1eb1073bc40e5f",
+  "agios/intake.py": "18d9cbd242c90dbfa1fa17c2ccba1793b4dac1d5bc136aeed42e47416dc5af91",
+  "agios/triladderal.py": "776b7857ba1a6792ce0fc3e09d052535fb0ab7f4b3ee01e2ec673f35e668ecd9",
+  "agios/util.py": "4d3d28ae6abf44b11b2856c9b8d15dd4457960c8cc78e621741d8ecf93a91feb",
+  "agios/workforce.py": "3891070d36f9238473d3433780a1a0ab808c917b53800b8fe198c43bc445042e",
+  "agios/xovei.py": "a101da760d9a42bf29b4f69b43df0c92a9d68f3e17974cff89193cbbe548d188",
+  "docs/IMPLEMENTATION_STATUS.md": "cbd9ba30f27e5d739677748ca5ea85664b02815745e23baa4c03f59fd66c813a",
+  "pyproject.toml": "3589e93315ed575f124af4a501a63734547672e731a549c26d86eefa259b9fc8",
+  "tests/__pycache__/test_core.cpython-313.pyc": "8b7d862cca25a05062f44994202ef9b2f3324bdd26b78af46009812222b56e69",
+  "tests/test_core.py": "9bbef5b55e65b5cd7f957941b9fb5995bfb119123f0ba9288ae344aa56a8710b"
+}
