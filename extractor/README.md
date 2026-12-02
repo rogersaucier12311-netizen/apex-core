@@ -18,16 +18,24 @@ extractor/
   extractor.py           the extractor: readers, splitting, typing,
                          quality, checkpoint, CLI
   pdf_text.py            pure-stdlib PDF text extraction
+  quality_gate.py        producer-boundary quality gate (F5): validates
+                         every atom before emission; EXTRACTOR_VERSION
+  quarantine.py          quarantine store (F5): SQLite table for
+                         gate-failed records, never silently dropped
   tests/
     test_extractor.py    26 tests (see below; the hand-built PDF
                          fixture is embedded as base64 in the test)
+    test_quality_gate.py 10 tests: gate rules, version/confidence on
+                         every emitted atom, quarantine round-trip
+                         and list-by-version, gate wiring
 ```
 
 Run from `~/workspace/github-apex-core/`:
 
 ```bash
 python3 -m extractor extract <paths...> --out atoms.jsonl \
-    --checkpoint checkpoint.json [--report report.json] [--run-id ID]
+    --checkpoint checkpoint.json [--report report.json] [--run-id ID] \
+    [--quarantine quarantine.db]
 ```
 
 `<paths...>` are files and/or directories (directories are walked
@@ -36,7 +44,10 @@ over unchanged input appends nothing. `--checkpoint` is a JSON file
 holding the seen atom IDs and per-file source hashes; it is the dedup
 memory — if it is deleted, the next run re-emits (see "Still open").
 `--report` writes the per-file run report (status `ok` / `partial` /
-`failed` per file, new-atom count, failure reasons).
+`failed` per file, new-atom count, failure reasons). `--quarantine`
+is the SQLite quarantine DB for gate-failed atoms (default:
+`<checkpoint dir>/quarantine.db`); it is only created when a record
+actually fails the gate.
 
 Exit code is 0 when the run completes (even if individual files
 failed — their failures are in the report); non-zero only for CLI
@@ -96,7 +107,9 @@ the second run over the same fixture.
   "source_offset": 0,
   "run_id": "d72e767407a7457ca8ce51137c0388ff",
   "extracted_at": "2026-12-02T04:17:45.598715Z",
-  "quality": {"defensive": false, "reason": null}
+  "quality": {"defensive": false, "reason": null},
+  "extractor_version": "extractor/1.1",
+  "confidence": 1.0
 }
 ```
 
@@ -121,6 +134,17 @@ the second run over the same fixture.
 - `run_id`: one random hex per run (a run identifier, not an atom ID).
 - `extracted_at`: ISO-8601 UTC.
 - `quality`: `{"defensive": bool, "reason": str | null}` — see below.
+- `extractor_version`: the extractor version that minted the atom
+  (`quality_gate.EXTRACTOR_VERSION`, currently `"extractor/1.1"`).
+  Bump it whenever extraction, splitting, typing, or quality logic
+  changes in a way that could change atom content. The store indexes
+  it, so one query lists every atom a bad version produced, for
+  re-extraction (`dual_db.list_by_version` / `dual_db list-version`).
+- `confidence`: extraction-fidelity confidence in [0, 1]
+  (`quality_gate.compute_confidence`: 1.0 on a clean read, −0.05 per
+  failed PDF stream, floor 0.5). A defensive quality flag does NOT
+  lower confidence — the garbage was read faithfully, and `quality`
+  already carries the flag.
 
 **Divergence from handoff-core, stated:** handoff-core's *types* are
 reused verbatim, but its `intake.create_atom` mints fresh random IDs
@@ -243,6 +267,29 @@ checkpoint. Moto v6 itself is not runnable as-is (hardcoded
 `/storage/...` paths, every atom mislabelled `ethereum_dropbox`,
 phone-only logging path) — the pattern was taken, not the code.
 
+## Quality gate + quarantine (F5 follow-on, 2026-12-02)
+
+Every atom passes the producer-boundary quality gate
+(`quality_gate.gate_atom`) before it is emitted. The gate checks
+exactly three things: required fields present; source pointer present
+(non-empty `source_path` + 64-hex `source_sha256`); confidence present
+and in [0, 1]. A record that fails is **quarantined, never stored as
+an atom and never silently dropped**: it goes to the quarantine SQLite
+table (`quarantine.py`: `quarantine_atoms` — raw payload, failure
+reasons, extractor version, run id) and its id stays out of the
+checkpoint's seen set, so a fixed rerun can still emit it. The run
+report carries a `quarantined` count per file and in total; a file
+whose atoms were all quarantined is reported `failed` with reason
+`all_atoms_quarantined`.
+
+In practice the extractor builds its own atoms, so its own gate
+failures should be rare — the gate exists to catch producer bugs
+loudly (a reader returning a record without a source pointer, a
+confidence outside [0, 1]) instead of letting malformed atoms reach
+the store. The store re-checks the contract on ingest
+(`dual_db.validate_atom`, which also requires `extractor_version` and
+`confidence`); the gate is the producer-side half of the same rule.
+
 ## Tests
 
 ```bash
@@ -250,7 +297,19 @@ cd ~/workspace/github-apex-core
 python3 -m unittest discover -s extractor/tests -v
 ```
 
-**26/26 pass** (0.34 s). They prove:
+**36/36 pass** (0.5 s): the original 26, plus 10 in
+`tests/test_quality_gate.py` — gate passes a valid atom and rejects
+each missing field, a missing/bad source pointer, and confidence
+missing/out-of-range/non-numeric; `compute_confidence` spot checks
+(clean 1.0, PDF streams −0.05 each floor 0.5, defensive does not
+lower it); every emitted atom carries `extractor_version` +
+`confidence` in [0, 1]; quarantine round-trip + list-by-version
+filter; a forced gate failure quarantines the record (0 atoms
+written, 1 row in quarantine with its reasons) and the fixed rerun
+emits the atom; a clean run reports `quarantined: 0` and creates no
+quarantine DB.
+
+The original 26 prove:
 
 - (a) stable IDs — same input twice gives identical IDs (including
   across whitespace variants that canonicalise identically);
@@ -280,9 +339,10 @@ python3 -m extractor extract /tmp/ext-demo/corpus \
     --out /tmp/ext-demo/atoms.jsonl \
     --checkpoint /tmp/ext-demo/checkpoint.json
 # Run 1: files: 4 total, 3 ok, 0 partial, 1 failed, new atoms: 5
+#   quarantined: 0
 #   FAILED .../empty.txt (no_extractable_text)
 # Run 2: files: 4 total, 0 ok, 0 partial, 1 failed,
-#   3 skipped-unchanged, new atoms: 0
+#   3 skipped-unchanged, new atoms: 0  quarantined: 0
 # 5 atoms total, 5 unique ids, 0 defensive-flagged, 4 from real PDFs.
 ```
 

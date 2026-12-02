@@ -44,7 +44,8 @@ Atom contract (fixed — other V1 pieces build against this)
   ``canonical_text`` is the extracted text stripped with internal
   whitespace collapsed to single spaces. Identical text = identical id.
 * Record fields: ``id, content, content_hash, atom_type, source_path,
-  source_sha256, source_offset, run_id, extracted_at, quality``.
+  source_sha256, source_offset, run_id, extracted_at, quality,
+  extractor_version, confidence``.
   ``content`` is the atom text as split (paragraph breaks preserved);
   ``content_hash`` is the full SHA-256 hex of ``canonical_text``.
 * ``atom_type`` is one of handoff-core's 12 types
@@ -59,6 +60,17 @@ Atom contract (fixed — other V1 pieces build against this)
 * ``source_offset`` is the character offset of the chunk within the
   cleaned full text of its source file, or ``null`` when not computable.
 * ``quality`` is ``{"defensive": bool, "reason": str | null}``.
+* ``extractor_version`` is the extractor version that minted this atom
+  (``quality_gate.EXTRACTOR_VERSION``). The store indexes it, so one
+  query lists every atom a bad version produced, for re-extraction
+  (F5 follow-on).
+* ``confidence`` is extraction-fidelity confidence in [0, 1] (see
+  ``quality_gate.compute_confidence``: 1.0 on a clean read, lower when
+  PDF streams failed to decode). Every atom passes the
+  producer-boundary quality gate (``quality_gate.gate_atom``) before
+  it is emitted; a record that fails the gate is quarantined
+  (``quarantine.py``), never stored as an atom and never silently
+  dropped.
 """
 
 import argparse
@@ -81,6 +93,20 @@ try:
 except ImportError:  # running as a plain script from inside extractor/
     from pdf_text import PdfEncryptedError, PdfError, extract_pdf_text
 
+try:
+    from extractor.quality_gate import (
+        EXTRACTOR_VERSION,
+        compute_confidence,
+        gate_atom,
+    )
+    from extractor.quarantine import (
+        QUARANTINE_FILENAME,
+        quarantine_many,
+    )
+except ImportError:  # running as a plain script from inside extractor/
+    from quality_gate import EXTRACTOR_VERSION, compute_confidence, gate_atom
+    from quarantine import QUARANTINE_FILENAME, quarantine_many
+
 __all__ = [
     "canonical_text",
     "content_id",
@@ -94,6 +120,7 @@ __all__ = [
     "load_checkpoint",
     "save_checkpoint",
     "run_extraction",
+    "EXTRACTOR_VERSION",
     "HANDOFF_ATOM_TYPES",
     "TEXT_EXTENSIONS",
     "MAX_CHUNK_CHARS",
@@ -467,7 +494,7 @@ def save_checkpoint(path: Path, state) -> None:
 # Per-file extraction -> atoms
 # ---------------------------------------------------------------------------
 
-def extract_file(path: Path, run_id: str, seen_ids: set):
+def extract_file(path: Path, run_id: str, seen_ids: set, quarantined=None):
     """Extract one file. Returns ``(atoms, status, detail)``.
 
     ``status`` is ``ok`` (>= 1 atom), ``partial`` (some content was
@@ -476,6 +503,13 @@ def extract_file(path: Path, run_id: str, seen_ids: set):
     (zero atoms). ``atoms`` contains only atoms whose IDs are not
     already in ``seen_ids`` — cross-run dedup happens here, before
     anything is written.
+
+    Every atom passes the producer-boundary quality gate
+    (``quality_gate.gate_atom``) before it is emitted. A record that
+    fails the gate is NOT appended to ``atoms`` and its id is NOT added
+    to ``seen_ids`` (so a later, fixed run can still emit it); instead
+    ``(atom, reasons)`` is appended to ``quarantined`` when that list
+    is supplied, and the caller persists it to the quarantine store.
     """
     source_sha = sha256_file(path)
     try:
@@ -496,6 +530,7 @@ def extract_file(path: Path, run_id: str, seen_ids: set):
     atoms = []
     dropped_short = 0
     dups = 0
+    quarantined_here = 0
     for chunk, offset in chunks:
         if len(chunk.strip()) < MIN_ATOM_CHARS:
             dropped_short += 1
@@ -509,24 +544,33 @@ def extract_file(path: Path, run_id: str, seen_ids: set):
             dups += 1
             continue  # cross-run (or within-run) duplicate: emit nothing
         defensive, reason = assess_quality(chunk)
-        atoms.append(
-            {
-                "id": atom_id,
-                "content": chunk,
-                "content_hash": hash_text(canon),
-                "atom_type": detect_atom_type(chunk),
-                "source_path": str(path),
-                "source_sha256": source_sha,
-                "source_offset": offset,
-                "run_id": run_id,
-                "extracted_at": now_iso(),
-                "quality": {"defensive": defensive, "reason": reason},
-            }
-        )
+        atom = {
+            "id": atom_id,
+            "content": chunk,
+            "content_hash": hash_text(canon),
+            "atom_type": detect_atom_type(chunk),
+            "source_path": str(path),
+            "source_sha256": source_sha,
+            "source_offset": offset,
+            "run_id": run_id,
+            "extracted_at": now_iso(),
+            "quality": {"defensive": defensive, "reason": reason},
+            "extractor_version": EXTRACTOR_VERSION,
+            "confidence": compute_confidence(detail, defensive),
+        }
+        ok, errors = gate_atom(atom)
+        if not ok:
+            # Producer-boundary gate failure: quarantine, never store.
+            # The id stays out of seen_ids, so a fixed rerun can emit it.
+            quarantined_here += 1
+            if quarantined is not None:
+                quarantined.append((atom, errors))
+            continue
+        atoms.append(atom)
         seen_ids.add(atom_id)
 
     if not atoms:
-        if dups and not dropped_short:
+        if dups and not dropped_short and not quarantined_here:
             # Text existed and chunked fine; every atom was already in
             # the checkpoint (e.g. checkpoint kept, output file lost, or
             # the file changed only in ways that canonicalise away).
@@ -536,16 +580,30 @@ def extract_file(path: Path, run_id: str, seen_ids: set):
                 "source_sha256": source_sha,
                 "detail": detail,
             }
+        if quarantined_here and not dups and not dropped_short:
+            # Text existed and chunked fine, but every atom failed the
+            # producer-boundary gate. They are in quarantine, not lost.
+            return [], "failed", {
+                "reason": "all_atoms_quarantined",
+                "source_sha256": source_sha,
+                "detail": detail,
+                "quarantined": quarantined_here,
+            }
         return [], "failed", {
             "reason": "no_extractable_text",
             "source_sha256": source_sha,
             "detail": detail,
+            "quarantined": quarantined_here,
         }
 
     status = "ok"
     reasons = []
     if dropped_short:
         status, reasons = "partial", reasons + ["%d chunk(s) too short" % dropped_short]
+    if quarantined_here:
+        status = "partial"
+        reasons.append("%d atom(s) quarantined by the quality gate"
+                       % quarantined_here)
     pdf_failed = detail.get("pdf", {}).get("streams_failed", 0)
     if pdf_failed:
         status = "partial"
@@ -554,6 +612,7 @@ def extract_file(path: Path, run_id: str, seen_ids: set):
         "reason": "; ".join(reasons) if reasons else None,
         "source_sha256": source_sha,
         "detail": detail,
+        "quarantined": quarantined_here,
     }
 
 
@@ -575,16 +634,24 @@ def collect_paths(inputs):
     return found
 
 
-def run_extraction(inputs, out_path: Path, checkpoint_path: Path, run_id=None):
+def run_extraction(inputs, out_path: Path, checkpoint_path: Path, run_id=None,
+                   quarantine_path: Path | None = None):
     """Run one extraction. Appends NEW atoms to ``out_path`` (JSONL),
     updates the checkpoint, and returns the run report dict.
 
     A second run over unchanged input appends 0 atoms: that is the
     RC-2 fix, and the report's ``new_atoms`` is the proof.
+
+    Atoms that fail the producer-boundary quality gate are written to
+    the quarantine store (``quarantine_path``, default
+    ``<checkpoint dir>/quarantine.db``) and counted in the report's
+    ``quarantined`` field. They are never written to ``out_path``.
     """
     run_id = run_id or uuid.uuid4().hex
     state = load_checkpoint(checkpoint_path)
     seen_ids = state["seen_ids"]
+    if quarantine_path is None:
+        quarantine_path = Path(checkpoint_path).parent / QUARANTINE_FILENAME
 
     paths = collect_paths(inputs)
     report = {
@@ -596,10 +663,13 @@ def run_extraction(inputs, out_path: Path, checkpoint_path: Path, run_id=None):
         "files_failed": 0,
         "files_skipped_unchanged": 0,
         "new_atoms": 0,
+        "quarantined": 0,
+        "quarantine_path": str(quarantine_path),
         "files": {},
     }
 
     new_atoms = []
+    quarantined_records = []
     for path in paths:
         key = str(path)
         try:
@@ -621,12 +691,14 @@ def run_extraction(inputs, out_path: Path, checkpoint_path: Path, run_id=None):
             }
             continue
         before = len(seen_ids)
-        atoms, status, detail = extract_file(path, run_id, seen_ids)
+        atoms, status, detail = extract_file(path, run_id, seen_ids,
+                                             quarantined=quarantined_records)
         report["files"][key] = {
             "status": status,
             "reason": detail.get("reason"),
             "atom_ids": [a["id"] for a in atoms],
             "source_sha256": source_sha,
+            "quarantined": detail.get("quarantined", 0),
         }
         if status == "ok":
             report["files_ok"] += 1
@@ -648,6 +720,10 @@ def run_extraction(inputs, out_path: Path, checkpoint_path: Path, run_id=None):
             for atom in new_atoms:
                 f.write(json.dumps(atom, ensure_ascii=False) + "\n")
     report["new_atoms"] = len(new_atoms)
+    if quarantined_records:
+        report["quarantined"] = quarantine_many(
+            quarantine_path, quarantined_records, run_id=run_id,
+            extractor_version=EXTRACTOR_VERSION)
     save_checkpoint(checkpoint_path, state)
     return report
 
@@ -668,6 +744,10 @@ def main(argv=None) -> int:
     )
     p_extract.add_argument("--report", help="write run report JSON here")
     p_extract.add_argument("--run-id", help="run id (default: random hex)")
+    p_extract.add_argument(
+        "--quarantine",
+        help="quarantine DB for gate-failed atoms "
+             "(default: <checkpoint dir>/quarantine.db)")
     args = parser.parse_args(argv)
 
     if args.command == "extract":
@@ -677,6 +757,7 @@ def main(argv=None) -> int:
                 Path(args.out),
                 Path(args.checkpoint),
                 run_id=args.run_id,
+                quarantine_path=Path(args.quarantine) if args.quarantine else None,
             )
         except FileNotFoundError as exc:
             print("error: %s" % exc, file=sys.stderr)
@@ -685,7 +766,9 @@ def main(argv=None) -> int:
         print("files: %d total, %d ok, %d partial, %d failed, %d skipped-unchanged"
               % (report["files_total"], report["files_ok"], report["files_partial"],
                  report["files_failed"], report["files_skipped_unchanged"]))
-        print("new atoms: %d" % report["new_atoms"])
+        print("new atoms: %d  quarantined: %d (see %s)"
+              % (report["new_atoms"], report["quarantined"],
+                 report["quarantine_path"]))
         for path, info in report["files"].items():
             if info["status"] == "failed":
                 print("  FAILED %s (%s)" % (path, info.get("reason")))

@@ -1,8 +1,13 @@
 # AGIOS V1 — Canonical Dual-Database (Step 2)
 
-**Status: BUILT + TESTED — 10/10 tests pass** (`python3 -m unittest discover -s tests -v`).
+**Status: BUILT + TESTED — 48/48 tests pass** (`python3 -m unittest discover -s tests -v`).
 Staged under `~/workspace/github-apex-core/dual-db/` only. **NOT pushed to GitHub.**
 Stdlib-only Python (`sqlite3`, `json`, `hashlib`, `argparse`). No secrets anywhere.
+
+Follow-ons built 2026-12-02 (F1/F2/F3/F5): near-duplicate + conflict
+handling (`near_dup.py`), stable entity identity (`entities.py`),
+extractor version + confidence on every atom with a list-by-version
+query, and a human-review queue. See "Follow-ons" below.
 
 This is the canonical persistence pair for V1: `atomic_library.db` (atoms) +
 `continuity.db` (provenance ledger + links), with **read-back working** —
@@ -13,7 +18,12 @@ the blocker the RSOS pair never solved (see "The read-back solution" below).
 | File | What it is |
 |---|---|
 | `dual_db.py` | The whole module: schema, ingest, ledger, readback, verify, search, links, backup, CLI |
+| `near_dup.py` | Near-duplicate detection (F2): normalisation, 5-word shingles + Jaccard, 64-bit SimHash, SQLite-indexed candidates, auto-merge / needs-review decisions |
+| `entities.py` | Stable entity identity (F1): `uuid5(namespace, normalised_name)`, entity + mention tables |
 | `tests/test_dual_db.py` | 10 tests proving (a)–(f) below + links, supersedes, contract rejection, CLI |
+| `tests/test_near_dup.py` | 15 tests: normalisation, shingles/Jaccard, SimHash, indexed candidates, assess decisions |
+| `tests/test_entities.py` | 9 tests: uuid5 determinism, normalisation variants, store round-trip |
+| `tests/test_followons.py` | 14 tests: list-by-version, auto-merge / flag flows, supersede / contradict, reindex, migration, CLI |
 
 ## The problem it answers
 
@@ -36,13 +46,27 @@ atoms(id TEXT PRIMARY KEY, content TEXT, content_hash TEXT,
       source_offset INTEGER,           -- int or NULL
       run_id TEXT, extracted_at TEXT,  -- ISO-8601 UTC
       defensive INTEGER, quality_reason TEXT,
-      supersedes TEXT REFERENCES atoms(id))
+      supersedes TEXT REFERENCES atoms(id),
+      extractor_version TEXT,          -- e.g. "extractor/1.1"
+      confidence REAL,                 -- [0, 1]
+      norm_hash TEXT,                  -- sha256 of normalised text (F2)
+      status TEXT,                     -- active/superseded/contradicted/
+                                       -- needs_review (F3)
+      valid_from TEXT, valid_to TEXT)  -- temporal validity (F3)
 sources(source_sha256 TEXT, source_path TEXT,
         first_seen TEXT, last_seen TEXT, atom_count INTEGER,
         PRIMARY KEY(source_sha256, source_path))
 atoms_fts  -- FTS5 virtual table over atoms.content (external content,
            -- kept in sync by INSERT/DELETE/UPDATE triggers)
--- indexes: atom_type, source_sha256, run_id, supersedes
+atom_shingles(atom_id TEXT, shingle TEXT,
+              PRIMARY KEY(atom_id, shingle))   -- F2 shingle index
+atom_simhash(atom_id TEXT PRIMARY KEY, simhash INTEGER,
+             b0, b1, b2, b3 INTEGER)           -- F2 SimHash + 4 LSH bands
+entities(id TEXT PRIMARY KEY, name TEXT, normalised_name TEXT)  -- F1
+atom_entities(atom_id TEXT, entity_id TEXT, mention TEXT,
+              PRIMARY KEY(atom_id, entity_id, mention))        -- F1
+-- indexes: atom_type, source_sha256, run_id, supersedes,
+--   extractor_version, norm_hash, status
 ```
 
 ## Schema — `continuity.db` (schema `dualdb-1`)
@@ -78,7 +102,9 @@ Exactly the contract the extractor agent builds to — do not redesign it:
  "atom_type": "...", "source_path": "...",
  "source_sha256": "<64 hex>", "source_offset": 0,
  "run_id": "...", "extracted_at": "2026-12-01T23:00:00Z",
- "quality": {"defensive": false, "reason": null}}
+ "quality": {"defensive": false, "reason": null},
+ "extractor_version": "extractor/1.1",
+ "confidence": 1.0}
 ```
 
 Notes on the two points the contract leaves implicit:
@@ -90,6 +116,12 @@ Notes on the two points the contract leaves implicit:
 * `supersedes` is an **optional extension** (not in the fixed contract):
   a corrected atom may carry the old atom's id. It must reference an
   existing atom or the batch fails.
+* `extractor_version` and `confidence` are **required** at ingest
+  (F5): the extractor's producer-boundary gate stamps both on every
+  atom. `confidence` must be a number in [0, 1]; `extractor_version`
+  a non-empty string. Atoms ingested before versions were stamped
+  carry NULL in the column (honest: their producer is unknown) and
+  never appear under any version in `list_by_version`.
 
 ## Dedup and append-only
 
@@ -155,6 +187,12 @@ python3 dual_db.py search   "ladder atoms" --dir DIR [--limit N]
 python3 dual_db.py link     <from> <to> <relation> --dir DIR
 python3 dual_db.py backup   --dir DIR --dest DEST [--no-check]
 python3 dual_db.py stats    --dir DIR
+python3 dual_db.py list-version extractor/1.1 --dir DIR
+python3 dual_db.py review   --dir DIR            # atoms awaiting human review
+python3 dual_db.py mark-superseded <id> --dir DIR [--by <id>]
+python3 dual_db.py mark-contradicted <id> --dir DIR [--by <id>]
+python3 dual_db.py reindex  --dir DIR            # rebuild near-dup index
+python3 dual_db.py entity   <atom_id> <name> --dir DIR [--mention TEXT]
 ```
 
 `--dir` holds `atomic_library.db` + `continuity.db` (created on demand).
@@ -205,19 +243,84 @@ that is exactly the RC-2 duplication the deterministic id fixes), so
 no such adapter is attempted here. `record_extraction()` is the hook
 the extractor uses to log extraction runs in this ledger.
 
-## N-04 — one-store decision: still OPEN
+## N-04 — one-store decision: APPROVED 2026-12-02
 
-Roger's formal approval of the one-store model (N-04, open since
-2026-11-15) is **not decided** by this build. He directed the dual-DB
-build, so the dual-DB is built as designed. If N-04 is later approved
-for one store, that is a **migration** of this module's contract
-(same atom JSON, same ledger envelope, one file instead of two) — not
-a rewrite of the atom contract, the ingest path, or the read-back API.
-Nothing in this module presumes the decision either way.
+Roger approved the one-store model (N-04, open since 2026-11-15) on
+2026-12-02, with the store left open to future upgrades, updates, and
+other modifications from future data or decisions. The migration is
+therefore a **migration** of this module's contract (same atom JSON,
+same ledger envelope, one file instead of two) — not a rewrite of the
+atom contract, the ingest path, or the read-back API — and the
+one-store schema stays versioned and migratable, never frozen.
+Migration work is queued behind the follow-on work currently in this
+module.
+
+## Follow-ons (F1/F2/F3/F5, 2026-12-02)
+
+### Near-duplicate + conflict handling (F2/F3) — `near_dup.py`
+
+Three layers at ingest, cheapest first. Layer (a) exact (same source
++ offset) is the pre-existing checkpoint/id dedup. Layer (b)
+normalised SHA-256 (Unicode NFC, case-fold, punctuation removed,
+whitespace collapsed): a normalised-hash match is deterministic
+identity, so it auto-merges. Layer (c) near-duplicate: 5-word shingles
++ Jaccard ≥ 0.80, or 64-bit SimHash (word-unigram features) with
+Hamming ≤ 3. Shingles capture phrasing/order; SimHash captures
+vocabulary regardless of order. Candidates come from SQLite indexes
+(a shingle index + four 16-bit SimHash bands, LSH-style), never from
+an O(N²) pairwise scan.
+
+**Auto-merge threshold: Jaccard ≥ 0.95 (or identical normalised
+hash).** With 5-word shingles, ≥ 0.95 means at most ~1 shingle in 20
+differs — for a typical 100-word atom, ≤ 4 shingles: a typo fix or
+one clause reworded. Merging loses nothing: the merged row stays
+stored with its own content and points at the canonical atom via
+`supersedes` + an `alias-of` link and an `atom_merged` ledger event.
+SimHash alone never auto-merges (it is a probabilistic sketch — it
+flags, Jaccard decides). Below 0.95 the atom is stored as
+`needs_review` with a `related` link and a `near_duplicate_flagged`
+event; a human resolves it (`review` lists the queue,
+`mark-superseded` / `mark-contradicted` resolve it). **Nothing is
+ever auto-deleted on similarity.**
+
+Conflict/supersession model: `status` (`active` / `superseded` /
+`contradicted` / `needs_review`), `supersedes`, `valid_from` /
+`valid_to`. A correction atom sets the old atom's `valid_to` to the
+new atom's `extracted_at` and its own `valid_from` to the same
+instant. A merged duplicate gets neither (it was never a distinct
+valid fact). A contradicted atom gets `valid_to` = the time it was
+disputed. Typed links: `supersedes` / `contradicts` / `related` /
+`alias-of` (the links table still accepts older free-form relations).
+`reindex` rebuilds the shingle/SimHash index for atoms ingested
+before this change; it re-runs no decisions.
+
+### Stable entity identity (F1) — `entities.py`
+
+`entity_id = "ent_" + uuid5(namespace, normalised_name)`, namespace
+`uuid5(NAMESPACE_DNS, "agios.entity/v1")` =
+`1af4119a-05c8-5819-84d4-783a48431ee4`. Normalisation: NFC,
+case-fold, surrounding punctuation stripped, whitespace collapsed.
+Mentions are recorded explicitly (`add_entity_mention` / `dual_db
+entity`) — this module does NOT guess which strings in an atom are
+entities; mention extraction is a future extractor pass. Two entities
+are merged by an `alias-of` link, never by deleting a row. Atoms keep
+their content-hash ids (unchanged).
+
+### Extractor version + confidence (F5)
+
+`extractor_version` and `confidence` are required atom fields at
+ingest (the extractor's gate stamps them; see `extractor/
+quality_gate.py` + `quarantine.py`). `list_by_version(version)` /
+`dual_db list-version` returns exactly that version's atoms — the
+re-extraction set after a bad version. `stats` reports `by_status`
+and `by_version` counts. A Step-2-era library DB (no new columns)
+migrates on `init`/`ingest` via `ALTER TABLE ADD COLUMN`
+(`_migrate_lib`); pre-version atoms carry NULL and never appear
+under any version.
 
 ## What the tests prove
 
-Run: `python3 -m unittest discover -s tests -v` → **10/10 pass**.
+Run: `python3 -m unittest discover -s tests -v` → **48/48 pass**.
 
 | # | Test | Result |
 |---|---|---|
@@ -232,6 +335,45 @@ Run: `python3 -m unittest discover -s tests -v` → **10/10 pass**.
 | + | `test_contract_violations_rejected` — 7 bad atoms (wrong id/hash, non-bool defensive, string offset, bad sha, bad timestamp, missing field) all rejected; bad file ingests 0 rows | pass |
 | + | `test_cli_end_to_end` — `init`/`ingest`/`readback`/`verify` via subprocess; unknown id exits 1 | pass |
 
+New in `tests/test_near_dup.py` (15 tests): normalised hash catches
+case/punctuation/whitespace variants (incl. NFC) and not different
+text; shingle Jaccard 0.833 on a one-word change in 48 words, 0.0 on
+different text; SimHash Hamming 2 on the near-duplicate, 12 on
+different text, 0 on reordered words (Jaccard 0.0 there — the two
+signals are complementary); indexed candidates find the near atom and
+not the different one; `assess_near_dup` auto-merges identical
+normalised text and Jaccard 0.960, flags 0.833 and the reordered text,
+returns none for different text.
+
+New in `tests/test_entities.py` (9 tests): uuid5 deterministic for
+the same normalised name (incl. case/spacing/punctuation/NFC
+variants), different for different names, id shape `ent_` + 32 hex,
+empty name has no identity; store round-trip (same entity across two
+atoms and two spellings, re-record is a no-op, unknown atom refused,
+first-seen spelling is the display name).
+
+New in `tests/test_followons.py` (14 tests): `list_by_version`
+returns exactly that version's atoms (and none for an unknown
+version); contract rejects missing version / bad confidence and a bad
+file stores nothing; normalised-hash and Jaccard-0.960 variants
+auto-merge (status superseded, `supersedes` set, `alias-of` link,
+`atom_merged` event, canonical atom untouched, row count unchanged);
+Jaccard-0.833 and reordered-words variants go to `needs_review`
+(`related` link, `near_duplicate_flagged` event); different text is
+never flagged; producer supersedes sets `valid_to`/`valid_from` and
+`superseded_by`; `mark_contradicted` / `mark_superseded` set status +
+`valid_to` + typed link + ledger event and refuse a second marking;
+nothing is ever deleted (3 atoms, 3 statuses, all readable);
+`reindex` restores candidacy for pre-follow-on atoms; a Step-2-era DB
+migrates on init and then ingests + lists by version; CLI
+`list-version` and `review` work via subprocess.
+
+Live CLI smoke run (2026-12-02, temp dir, 2 atoms extracted by the
+gated extractor): ingest `stored_new: 2`, `list-version
+extractor/1.1` returns both, `stats` shows `by_status: {active: 2}`
+and `by_version: {extractor/1.1: 2}`, `verify` valid (3 events),
+`review` empty.
+
 Live CLI smoke run (2026-12-01, temp dir, 2 atoms): ingest `stored_new: 2`,
 `search XOVEI` found the atom, `verify` valid (3 events), `backup`
 restore check passed, `stats` shows `integrity: ok` on both files.
@@ -244,11 +386,14 @@ restore check passed, `stats` shows `integrity: ok` on both files.
   canonical *schema*; it does not bless a legacy *state*.
 * **Legacy importers (C-199):** read-only adapters mapping the ≥8
   `continuity.db` schemas to this pair — needs a legacy DB to map from.
-* **N-04:** one-store approval — open with Roger (see above).
-* **Scale:** tested on fixture-scale data (3 atoms). The 42,704-row
+* **N-04:** one-store approval — APPROVED 2026-12-02 (see above).
+* **Scale:** tested on fixture-scale data (3 atoms in the original
+  suite; the follow-on tests add up to 250-word atoms). The 42,704-row
   RSOS library / multi-GB phone DBs have not been loaded into this
   schema; bulk-load performance and the rebuild-vs-migrate call for
-  the duplicated 42,704 are still open (plan Step 1/2).
+  the duplicated 42,704 are still open (plan Step 1/2). The near-dup
+  index is built per atom at ingest with indexed lookups only, but
+  its bulk-load cost has not been measured.
 * **Cross-DB referential integrity:** SQLite foreign keys cannot span
   two files, so atom↔event↔link references are enforced by this
   module's code paths, not by the schema. A future one-store migration
@@ -258,3 +403,14 @@ restore check passed, `stats` shows `integrity: ok` on both files.
   not happened yet. If its `canonical_text` ever differs from raw
   `content`, the id-validation rule in `validate_atom()` is the place
   that will surface it — by design, loudly, before any write.
+  (Update: the 2026-12-02 smoke run ingested real extractor output —
+  2 atoms, `extractor/1.1`, verified — but not the 7,615-atom corpus
+  set. A full-corpus re-ingest under the new contract is still open.)
+* **Entity mention extraction:** mentions are recorded explicitly;
+  nothing in this module decides which strings in an atom's content
+  are entities. That heuristic (capitalised phrases, `[[links]]`, a
+  registry lookup) belongs to a future extractor pass, not guessed here.
+* **Near-dup review queue:** `needs_review` atoms accumulate until a
+  human resolves them; there is no ageing, escalation, or bulk-review
+  command yet. The auto-merge line (Jaccard ≥ 0.95) is reasoned, not
+  calibrated — no labelled near-duplicate data exists yet to fit it.

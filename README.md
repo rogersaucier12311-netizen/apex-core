@@ -59,6 +59,20 @@ presented as finished V1 until it is tested running.
   BFS/path/components, chains materialized as composite atoms with
   stable IDs, SQLite persistence with exact save/load round-trip.
   20/20 tests pass.
+- **`router-cascade/` — Router follow-ons (2026-12-02):** cascade routing
+  with a verifier (cheapest first, escalate on rejection, max depth 3,
+  30 s deadline), BM25 semantic bucketing over 170 exemplars
+  (0.7·BM25 + 0.3·keyword), route-for-reliability with a health table.
+  22/22 tests pass.
+- **`simulation/` — Simulation engine v1 (2026-12-02):** branch scoring +
+  confidence from the RSE spec, branch model from R-08 PART 15. Hard
+  policy: plan candidates only, never execution commands. 42/42 tests
+  pass. Open: the RSE Risk term's sign convention (C-742, needs Roger).
+- **`resilience/` — Resilience (2026-12-02):** per-attempt timeouts,
+  overall deadlines, full-jitter backoff, retry budget, circuit breaker,
+  bulkhead, SQLite persistence. 26/26 tests pass.
+- **`observability/` — Observability (2026-12-02):** structured JSON logs
+  + daily digest command. 8/8 tests pass.
 
 Run the core tests:
 

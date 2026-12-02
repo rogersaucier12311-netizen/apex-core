@@ -24,6 +24,18 @@ Atom contract (fixed — the extractor builds to the same contract):
 * ``atom_type``, ``source_path``, ``source_sha256``, ``source_offset``
   (int or null), ``run_id``, ``extracted_at`` (ISO-8601 UTC),
   ``quality`` — ``{"defensive": bool, "reason": str or null}``.
+* ``extractor_version`` — the extractor version that minted the atom
+  (``CURRENT_EXTRACTOR_VERSION``); ``confidence`` — extraction-fidelity
+  confidence in [0, 1]. Both are required at ingest (F5): the gate
+  stamps them on every atom the extractor emits.
+* ``norm_hash`` — SHA-256 of the normalised text (``near_dup`` layer b),
+  derived at ingest; ``status`` — ``active`` / ``superseded`` /
+  ``contradicted`` / ``needs_review``; ``valid_from`` / ``valid_to`` —
+  temporal validity for corrections (F2/F3). See ``near_dup.py`` and
+  ``entities.py`` for the near-duplicate, conflict, and entity-identity
+  rules; the atoms table also carries the shingle/SimHash index tables
+  (``atom_shingles`` / ``atom_simhash``) and the entity tables
+  (``entities`` / ``atom_entities``).
 * Dedup is by ``id``: ``INSERT OR IGNORE``; re-ingesting the same atoms
   adds 0 rows.
 
@@ -66,10 +78,37 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+import entities
+import near_dup
+from entities import record_entity_mention as _record_entity_mention
+
 SCHEMA_VERSION = "dualdb-1"
 GENESIS = "GENESIS"
 LIB_FILENAME = "atomic_library.db"
 CONT_FILENAME = "continuity.db"
+
+# Extractor version stamped on atoms produced by the current extractor.
+# Must match ``extractor.quality_gate.EXTRACTOR_VERSION`` — the two
+# modules duplicate the string by design (same pattern as
+# ``canonical_text``), with this comment as the contract. Atoms
+# ingested without an extractor_version are rejected (the gate
+# guarantees every atom the extractor emits carries one).
+CURRENT_EXTRACTOR_VERSION = "extractor/1.1"
+
+# Atom lifecycle statuses (F3 conflict/supersession model). ``active``
+# is the default; ``superseded`` / ``contradicted`` / ``needs_review``
+# are set by ingest (auto-merge / correction) or by human review
+# (``mark_superseded`` / ``mark_contradicted``). A status change never
+# deletes the row.
+ATOM_STATUSES = frozenset(
+    {"active", "superseded", "contradicted", "needs_review"})
+
+# Typed link relations (F3). The links table does NOT enforce a closed
+# vocabulary — older free-form relations (e.g. ``routes_to``) keep
+# working — but new code should use one of these four for
+# conflict/supersession meaning.
+LINK_RELATIONS = frozenset(
+    {"supersedes", "contradicts", "related", "alias-of"})
 
 LIB_DDL = """
 CREATE TABLE IF NOT EXISTS schema_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -85,7 +124,15 @@ CREATE TABLE IF NOT EXISTS atoms(
     extracted_at TEXT NOT NULL,
     defensive INTEGER NOT NULL DEFAULT 0,
     quality_reason TEXT,
-    supersedes TEXT REFERENCES atoms(id)
+    supersedes TEXT REFERENCES atoms(id),
+    extractor_version TEXT,
+    confidence REAL,
+    norm_hash TEXT,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK(status IN ('active', 'superseded', 'contradicted',
+                         'needs_review')),
+    valid_from TEXT,
+    valid_to TEXT
 );
 CREATE TABLE IF NOT EXISTS sources(
     source_sha256 TEXT NOT NULL,
@@ -113,6 +160,52 @@ CREATE TRIGGER IF NOT EXISTS atoms_au AFTER UPDATE ON atoms BEGIN
         VALUES ('delete', old.rowid, old.content);
     INSERT INTO atoms_fts(rowid, content) VALUES (new.rowid, new.content);
 END;
+-- Near-duplicate index (F2): 5-word shingles + 64-bit SimHash bands.
+-- See near_dup.py. Rows are written at ingest by _write_batch and
+-- rebuilt by reindex_near_dup(); atoms ingested before this change
+-- have no rows here until reindexed.
+CREATE TABLE IF NOT EXISTS atom_shingles(
+    atom_id TEXT NOT NULL REFERENCES atoms(id),
+    shingle TEXT NOT NULL,
+    PRIMARY KEY(atom_id, shingle)
+);
+CREATE INDEX IF NOT EXISTS idx_shingles_shingle ON atom_shingles(shingle);
+CREATE TABLE IF NOT EXISTS atom_simhash(
+    atom_id TEXT PRIMARY KEY REFERENCES atoms(id),
+    simhash INTEGER NOT NULL,
+    b0 INTEGER NOT NULL,
+    b1 INTEGER NOT NULL,
+    b2 INTEGER NOT NULL,
+    b3 INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_simhash_b0 ON atom_simhash(b0);
+CREATE INDEX IF NOT EXISTS idx_simhash_b1 ON atom_simhash(b1);
+CREATE INDEX IF NOT EXISTS idx_simhash_b2 ON atom_simhash(b2);
+CREATE INDEX IF NOT EXISTS idx_simhash_b3 ON atom_simhash(b3);
+-- Stable entity identity (F1): deterministic uuid5 ids, see entities.py.
+CREATE TABLE IF NOT EXISTS entities(
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    normalised_name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS atom_entities(
+    atom_id TEXT NOT NULL REFERENCES atoms(id),
+    entity_id TEXT NOT NULL REFERENCES entities(id),
+    mention TEXT NOT NULL,
+    PRIMARY KEY(atom_id, entity_id, mention)
+);
+CREATE INDEX IF NOT EXISTS idx_atom_entities_entity
+    ON atom_entities(entity_id);
+"""
+
+# Indexes on the post-Step-2 columns. Kept separate from LIB_DDL and
+# created AFTER _migrate_lib runs: on a pre-follow-on DB the columns
+# do not exist until migration adds them, and CREATE INDEX on a missing
+# column fails the whole executescript.
+LIB_DDL_NEW_INDEXES = """
+CREATE INDEX IF NOT EXISTS idx_atoms_version ON atoms(extractor_version);
+CREATE INDEX IF NOT EXISTS idx_atoms_norm_hash ON atoms(norm_hash);
+CREATE INDEX IF NOT EXISTS idx_atoms_status ON atoms(status);
 """
 
 CONT_DDL = """
@@ -201,11 +294,16 @@ def _parse_iso(value, field: str) -> None:
 def make_atom(content: str, atom_type: str, source_path: str,
               source_sha256: str, run_id: str, extracted_at: str,
               source_offset=None, defensive: bool = False,
-              reason=None, supersedes=None) -> dict:
+              reason=None, supersedes=None,
+              extractor_version: str = CURRENT_EXTRACTOR_VERSION,
+              confidence: float = 1.0) -> dict:
     """Build a contract-valid atom dict (used by tests and fixtures).
 
     ``source_sha256`` must be the sha256 hex of the source bytes; callers
     that do not have a real source file can pass ``sha256_hex(b"...")``.
+    ``extractor_version`` defaults to the current extractor version and
+    ``confidence`` to 1.0 (a clean read); pass the real values when
+    building atoms that stand in for a specific extractor run.
     """
     atom = {
         "id": atom_id_for(content),
@@ -218,6 +316,8 @@ def make_atom(content: str, atom_type: str, source_path: str,
         "run_id": run_id,
         "extracted_at": extracted_at,
         "quality": {"defensive": defensive, "reason": reason},
+        "extractor_version": extractor_version,
+        "confidence": confidence,
     }
     if supersedes is not None:
         atom["supersedes"] = supersedes
@@ -241,11 +341,47 @@ def connect(path) -> sqlite3.Connection:
     return conn
 
 
+def _migrate_lib(conn: sqlite3.Connection) -> list:
+    """Add post-``dualdb-1`` columns to an existing library DB.
+
+    Fresh DBs get the columns from ``LIB_DDL``; a DB created by the
+    Step 2 build (before the F1/F2/F3/F5 follow-ons) gets them here via
+    ``ALTER TABLE ADD COLUMN``. Returns the list of columns added
+    (empty when the DB is already current). The ``status`` CHECK
+    constraint from the fresh DDL cannot be added by ALTER, so on
+    migrated DBs the status vocabulary is enforced by code
+    (``ATOM_STATUSES`` + the writers in this module), not by schema.
+    New tables (shingles / simhash / entities) come from ``LIB_DDL``
+    itself (``IF NOT EXISTS``), so this function only handles columns.
+    """
+    existing = {r["name"] for r in conn.execute("PRAGMA table_info(atoms)")}
+    wanted = {
+        "extractor_version": "TEXT",
+        "confidence": "REAL",
+        "norm_hash": "TEXT",
+        "status": "TEXT NOT NULL DEFAULT 'active'",
+        "valid_from": "TEXT",
+        "valid_to": "TEXT",
+    }
+    added = []
+    for column, ddl in wanted.items():
+        if column not in existing:
+            conn.execute("ALTER TABLE atoms ADD COLUMN %s %s" % (column, ddl))
+            added.append(column)
+    return added
+
+
 def initialize(lib_path, cont_path) -> None:
-    """Create both databases (idempotent) and stamp the schema version."""
+    """Create both databases (idempotent) and stamp the schema version.
+
+    Also migrates an existing library DB to the current columns
+    (see :func:`_migrate_lib`).
+    """
     lib = connect(lib_path)
     try:
         lib.executescript(LIB_DDL)
+        added = _migrate_lib(lib)
+        lib.executescript(LIB_DDL_NEW_INDEXES)
         lib.execute(
             "INSERT OR IGNORE INTO schema_meta VALUES('schema_version', ?)",
             (SCHEMA_VERSION,))
@@ -309,6 +445,18 @@ def validate_atom(raw) -> dict:
         raise IngestError(
             f"atom {raw['id']}: content_hash does not match "
             f"sha256(canonical_text(content))")
+    if not isinstance(raw.get("extractor_version"), str) \
+            or not raw["extractor_version"]:
+        raise IngestError(
+            f"atom {raw['id']}: extractor_version must be a non-empty "
+            f"string (the producer-boundary gate stamps it on every atom)")
+    confidence = raw.get("confidence")
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+        raise IngestError(
+            f"atom {raw['id']}: confidence must be a number in [0, 1]")
+    if not 0.0 <= confidence <= 1.0:
+        raise IngestError(
+            f"atom {raw['id']}: confidence {confidence!r} out of range [0, 1]")
     if len(raw["source_sha256"]) != 64 or not all(
             c in "0123456789abcdef" for c in raw["source_sha256"].lower()):
         raise IngestError(
@@ -340,6 +488,11 @@ def validate_atom(raw) -> dict:
         "defensive": 1 if quality["defensive"] else 0,
         "quality_reason": quality.get("reason"),
         "supersedes": supersedes,
+        "extractor_version": raw["extractor_version"],
+        "confidence": float(confidence),
+        # Normalised hash (layer-b identity) is derived here, at the
+        # store boundary, so it is always consistent with the content.
+        "norm_hash": near_dup.normalised_hash(raw["content"]),
     }
 
 
@@ -485,12 +638,30 @@ def _write_batch(conn: sqlite3.Connection, atoms: list[dict], batch_no: int) -> 
 
     Atoms + source upserts + per-atom ledger events + one batch summary
     event, all in this transaction. Returns the batch summary.
+
+    Follow-on behaviour (F2/F3), all inside the same transaction so a
+    failed batch rolls every part back together:
+
+    * every newly stored atom gets its near-duplicate index rows
+      (shingles + SimHash bands) and its ``norm_hash`` is already in
+      the row (set by ``validate_atom``);
+    * a producer-supplied ``supersedes`` flips the old atom to
+      ``superseded`` with ``valid_to`` = the new atom's
+      ``extracted_at`` (temporal validity), sets the new atom's
+      ``valid_from``, and writes an ``atom_superseded`` ledger event;
+    * otherwise the new atom is assessed for near-duplicates
+      (``near_dup.assess_near_dup``): an auto-merge stores it as
+      ``superseded`` by the canonical atom with an ``alias-of`` link
+      and an ``atom_merged`` event; a flag stores it as
+      ``needs_review`` with a ``related`` link and a
+      ``near_duplicate_flagged`` event. Nothing is ever deleted.
     """
     now = now_iso()
     new_counts: dict[tuple[str, str], int] = {}
     seen_sources: dict[tuple[str, str], None] = {}
     new_ids: list[str] = []
     stored_new = 0
+    stored_by_id: dict[str, dict] = {}
     for atom in atoms:
         if atom["supersedes"] is not None:
             target = conn.execute(
@@ -502,18 +673,22 @@ def _write_batch(conn: sqlite3.Connection, atoms: list[dict], batch_no: int) -> 
         cur = conn.execute(
             "INSERT OR IGNORE INTO atoms(id, content, content_hash, atom_type,"
             " source_path, source_sha256, source_offset, run_id, extracted_at,"
-            " defensive, quality_reason, supersedes)"
-            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " defensive, quality_reason, supersedes, extractor_version,"
+            " confidence, norm_hash, status, valid_from, valid_to)"
+            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (atom["id"], atom["content"], atom["content_hash"], atom["atom_type"],
              atom["source_path"], atom["source_sha256"], atom["source_offset"],
              atom["run_id"], atom["extracted_at"], atom["defensive"],
-             atom["quality_reason"], atom["supersedes"]))
+             atom["quality_reason"], atom["supersedes"],
+             atom["extractor_version"], atom["confidence"], atom["norm_hash"],
+             "active", None, None))
         key = (atom["source_sha256"], atom["source_path"])
         seen_sources[key] = None
         if cur.rowcount == 1:
             stored_new += 1
             new_counts[key] = new_counts.get(key, 0) + 1
             new_ids.append(atom["id"])
+            stored_by_id[atom["id"]] = atom
     for (sha, path) in seen_sources:
         conn.execute(
             "INSERT INTO sources(source_sha256, source_path, first_seen,"
@@ -535,6 +710,16 @@ def _write_batch(conn: sqlite3.Connection, atoms: list[dict], batch_no: int) -> 
                 "atom_type": atom["atom_type"],
                 "defensive": bool(atom["defensive"]),
             })
+    # Near-duplicate index + conflict/supersession decisions, per newly
+    # stored atom, in ingestion order (so a later atom in the same batch
+    # can merge into / flag against an earlier one).
+    for atom_id in new_ids:
+        atom = stored_by_id[atom_id]
+        near_dup.index_atom(conn, atom_id, atom["content"])
+        if atom["supersedes"] is not None:
+            _apply_producer_supersedes(conn, atom)
+        else:
+            _apply_near_dup_decision(conn, atom)
     summary = {
         "batch": batch_no,
         "run_id": run_ids[0] if len(run_ids) == 1 else run_ids,
@@ -546,6 +731,73 @@ def _write_batch(conn: sqlite3.Connection, atoms: list[dict], batch_no: int) -> 
     }
     _append_event(conn, "ingest", summary)
     return summary
+
+
+def _apply_producer_supersedes(conn: sqlite3.Connection, atom: dict) -> None:
+    """A correction atom's supersession bookkeeping.
+
+    The old atom flips ``active`` -> ``superseded`` with ``valid_to``
+    = the new atom's ``extracted_at``; the new atom's ``valid_from``
+    is its own ``extracted_at``. A target that is already
+    ``superseded`` or ``contradicted`` keeps its status (its validity
+    already ended) — the new atom still records the ``supersedes``
+    pointer, so the chain is visible either way.
+    """
+    old_id = atom["supersedes"]
+    cur = conn.execute(
+        "UPDATE atoms SET status = 'superseded', valid_to = ?"
+        " WHERE id = ? AND status = 'active'",
+        (atom["extracted_at"], old_id))
+    conn.execute(
+        "UPDATE atoms SET valid_from = ? WHERE id = ?",
+        (atom["extracted_at"], atom["id"]))
+    if cur.rowcount == 1:
+        _append_event(conn, "atom_superseded", {
+            "atom_id": old_id, "superseded_by": atom["id"],
+            "valid_to": atom["extracted_at"]})
+
+
+def _apply_near_dup_decision(conn: sqlite3.Connection, atom: dict) -> None:
+    """Near-duplicate decision for one newly stored atom (F2).
+
+    Auto-merge: the atom is stored as ``superseded`` by the canonical
+    atom (``supersedes`` set, ``alias-of`` link, ``atom_merged``
+    ledger event). It keeps its own content and row — nothing is
+    deleted — and ``valid_from``/``valid_to`` stay NULL: a merged
+    duplicate was never a distinct valid fact, it is the same fact
+    twice. Flag: the atom is stored as ``needs_review`` with a
+    ``related`` link and a ``near_duplicate_flagged`` ledger event,
+    for a human to resolve.
+    """
+    decision = near_dup.assess_near_dup(conn, atom["id"], atom["content"],
+                                        atom["norm_hash"])
+    if decision["decision"] == "none":
+        return
+    cand = decision["candidate"]
+    if decision["decision"] == "auto_merge":
+        conn.execute(
+            "UPDATE atoms SET status = 'superseded', supersedes = ?"
+            " WHERE id = ?", (cand["atom_id"], atom["id"]))
+        conn.execute(
+            "INSERT OR IGNORE INTO cont.links"
+            "(from_atom, to_atom, relation, created_at) VALUES(?, ?, ?, ?)",
+            (atom["id"], cand["atom_id"], "alias-of", now_iso()))
+        _append_event(conn, "atom_merged", {
+            "atom_id": atom["id"], "merged_into": cand["atom_id"],
+            "reason": decision["reason"],
+            "jaccard": cand["jaccard"], "hamming": cand["hamming"]})
+    elif decision["decision"] == "needs_review":
+        conn.execute(
+            "UPDATE atoms SET status = 'needs_review' WHERE id = ?",
+            (atom["id"],))
+        conn.execute(
+            "INSERT OR IGNORE INTO cont.links"
+            "(from_atom, to_atom, relation, created_at) VALUES(?, ?, ?, ?)",
+            (atom["id"], cand["atom_id"], "related", now_iso()))
+        _append_event(conn, "near_duplicate_flagged", {
+            "atom_id": atom["id"], "candidate_id": cand["atom_id"],
+            "reason": decision["reason"],
+            "jaccard": cand["jaccard"], "hamming": cand["hamming"]})
 
 
 def ingest_file(jsonl_path, lib_path, cont_path, batch_size: int | None = None) -> dict:
@@ -637,11 +889,229 @@ def add_link(lib_path, cont_path, from_atom: str, to_atom: str, relation: str) -
 
 
 def superseded_by(lib_path, atom_id: str) -> list[str]:
-    """Ids of atoms whose ``supersedes`` points at ``atom_id`` (corrections)."""
+    """Ids of atoms that supersede ``atom_id``.
+
+    Union of two sources: the ``supersedes`` column (corrections set at
+    ingest, and auto-merges) and ``supersedes`` links in the continuity
+    DB (manual review supersessions, see :func:`mark_superseded`).
+    The continuity DB is located as the sibling of the library file.
+    """
+    lib_path = Path(lib_path).expanduser()
+    _, cont_path = paths_for(lib_path.parent)
+    conn = _attached(lib_path, cont_path)
+    try:
+        ids = {r["id"] for r in conn.execute(
+            "SELECT id FROM atoms WHERE supersedes = ?", (atom_id,))}
+        ids.update(r["from_atom"] for r in conn.execute(
+            "SELECT from_atom FROM cont.links"
+            " WHERE to_atom = ? AND relation = 'supersedes'", (atom_id,)))
+        return sorted(ids)
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Conflict / supersession — human review actions (F3)
+# ---------------------------------------------------------------------------
+
+def _atom_status(conn: sqlite3.Connection, atom_id: str) -> str:
+    row = conn.execute(
+        "SELECT status FROM atoms WHERE id = ?", (atom_id,)).fetchone()
+    if row is None:
+        raise NotFoundError(f"unknown atom: {atom_id}")
+    return row["status"]
+
+
+def mark_superseded(lib_path, cont_path, atom_id: str,
+                    by_atom: str | None = None) -> dict:
+    """Human review action: mark an atom superseded.
+
+    Sets status ``superseded`` and ``valid_to`` = now. When ``by_atom``
+    is given it must already exist; a ``supersedes`` link
+    (``by_atom`` -> ``atom_id``) is recorded, so ``superseded_by()``
+    lists it. The ``supersedes`` *column* is not rewritten — it is set
+    at atom creation (ingest / auto-merge) and the append-only intent
+    keeps it that way; the link is the review path. An already
+    superseded or contradicted atom cannot be superseded again.
+    Ledger event: ``atom_superseded``.
+    """
+    conn = _attached(lib_path, cont_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        status = _atom_status(conn, atom_id)
+        if status in ("superseded", "contradicted"):
+            raise DualDbError(
+                f"cannot supersede atom {atom_id}: status is {status}")
+        if by_atom is not None:
+            _atom_status(conn, by_atom)
+        now = now_iso()
+        conn.execute(
+            "UPDATE atoms SET status = 'superseded', valid_to = ?"
+            " WHERE id = ?", (now, atom_id))
+        if by_atom is not None:
+            conn.execute(
+                "INSERT OR IGNORE INTO cont.links"
+                "(from_atom, to_atom, relation, created_at)"
+                " VALUES(?, ?, 'supersedes', ?)", (by_atom, atom_id, now))
+        event = _append_event(conn, "atom_superseded", {
+            "atom_id": atom_id, "superseded_by": by_atom,
+            "valid_to": now, "by": "human_review"})
+        conn.commit()
+        return {"atom_id": atom_id, "status": "superseded",
+                "superseded_by": by_atom, "valid_to": now,
+                "event_seq": event["seq"]}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def mark_contradicted(lib_path, cont_path, atom_id: str,
+                      by_atom: str | None = None) -> dict:
+    """Human review action: mark an atom contradicted.
+
+    Sets status ``contradicted`` and ``valid_to`` = now (the claim is
+    disputed as of now; the row and its content stay stored). When
+    ``by_atom`` is given it must already exist; a ``contradicts`` link
+    (``by_atom`` -> ``atom_id``) is recorded. An already superseded or
+    contradicted atom cannot be contradicted again. Ledger event:
+    ``atom_contradicted``.
+    """
+    conn = _attached(lib_path, cont_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        status = _atom_status(conn, atom_id)
+        if status in ("superseded", "contradicted"):
+            raise DualDbError(
+                f"cannot contradict atom {atom_id}: status is {status}")
+        if by_atom is not None:
+            _atom_status(conn, by_atom)
+        now = now_iso()
+        conn.execute(
+            "UPDATE atoms SET status = 'contradicted', valid_to = ?"
+            " WHERE id = ?", (now, atom_id))
+        if by_atom is not None:
+            conn.execute(
+                "INSERT OR IGNORE INTO cont.links"
+                "(from_atom, to_atom, relation, created_at)"
+                " VALUES(?, ?, 'contradicts', ?)", (by_atom, atom_id, now))
+        event = _append_event(conn, "atom_contradicted", {
+            "atom_id": atom_id, "contradicted_by": by_atom,
+            "valid_to": now, "by": "human_review"})
+        conn.commit()
+        return {"atom_id": atom_id, "status": "contradicted",
+                "contradicted_by": by_atom, "valid_to": now,
+                "event_seq": event["seq"]}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Queries: list by extractor version, review queue (F5 / F2)
+# ---------------------------------------------------------------------------
+
+def _atom_row_dict(row) -> dict:
+    d = dict(row)
+    d["defensive"] = bool(d["defensive"])
+    return d
+
+
+def list_by_version(lib_path, extractor_version: str) -> list:
+    """Every atom minted by one extractor version, in id order.
+
+    The re-extraction query: a bad version's atoms are listed here and
+    re-extracted from their sources in one pass. Atoms ingested before
+    versions were stamped carry ``extractor_version`` NULL and never
+    appear under any version — that is honest, not a gap: their
+    producer is unknown.
+    """
     conn = connect(lib_path)
     try:
-        return [r["id"] for r in conn.execute(
-            "SELECT id FROM atoms WHERE supersedes=? ORDER BY id", (atom_id,))]
+        return [_atom_row_dict(r) for r in conn.execute(
+            "SELECT * FROM atoms WHERE extractor_version = ? ORDER BY id",
+            (extractor_version,))]
+    finally:
+        conn.close()
+
+
+def list_needs_review(lib_path) -> list:
+    """Atoms awaiting human review (status ``needs_review``): near-
+    duplicate flags that fell below the auto-merge line."""
+    conn = connect(lib_path)
+    try:
+        return [_atom_row_dict(r) for r in conn.execute(
+            "SELECT * FROM atoms WHERE status = 'needs_review' ORDER BY id")]
+    finally:
+        conn.close()
+
+
+def list_by_status(lib_path, status: str) -> list:
+    """Atoms in one lifecycle status (see ``ATOM_STATUSES``)."""
+    if status not in ATOM_STATUSES:
+        raise DualDbError(f"unknown atom status: {status!r}")
+    conn = connect(lib_path)
+    try:
+        return [_atom_row_dict(r) for r in conn.execute(
+            "SELECT * FROM atoms WHERE status = ? ORDER BY id", (status,))]
+    finally:
+        conn.close()
+
+
+def reindex_near_dup(lib_path) -> dict:
+    """(Re)build the near-duplicate index for every atom in the library.
+
+    Atoms ingested before the F2 follow-on have no shingle/SimHash
+    rows, so they can never appear as near-duplicate candidates until
+    this runs. Rebuilding the index changes no atom row, status, or
+    link — it only (re)writes ``atom_shingles`` / ``atom_simhash`` —
+    and it does NOT re-run merge/flag decisions: decisions already
+    taken stay taken, and a human re-reviews anything new through the
+    normal ingest path. Returns ``{"atoms": n, "shingles": n}``.
+    """
+    conn = connect(lib_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        rows = conn.execute("SELECT id, content FROM atoms").fetchall()
+        total_shingles = 0
+        for r in rows:
+            info = near_dup.index_atom(conn, r["id"], r["content"])
+            total_shingles += info["shingles"]
+        conn.commit()
+        return {"atoms": len(rows), "shingles": total_shingles}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Entities (F1) — thin wrappers over entities.py for the pair
+# ---------------------------------------------------------------------------
+
+def add_entity_mention(lib_path, atom_id: str, name: str,
+                       mention: str | None = None) -> dict:
+    """Record that a stored atom mentions an entity (see
+    ``entities.record_entity_mention``). The entity id is
+    deterministic (uuid5 of the normalised name); the mention is
+    stored exactly as written."""
+    conn = connect(lib_path)
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM atoms WHERE id = ?", (atom_id,)).fetchone()
+        if row is None:
+            raise NotFoundError(f"cannot record entity for unknown atom: {atom_id}")
+        conn.execute("BEGIN IMMEDIATE")
+        result = _record_entity_mention(conn, atom_id, name, mention)
+        conn.commit()
+        return result
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -671,6 +1141,7 @@ def readback(atom_id: str, lib_path, cont_path) -> dict:
         if row is None:
             return {"atom": None, "sources": [], "events": [],
                     "links": {"outgoing": [], "incoming": []},
+                    "entities": [],
                     "supersedes": None, "superseded_by": []}
         atom = dict(row)
         atom["defensive"] = bool(atom["defensive"])
@@ -697,11 +1168,16 @@ def readback(atom_id: str, lib_path, cont_path) -> dict:
         incoming = [dict(r) for r in conn.execute(
             "SELECT * FROM cont.links WHERE to_atom=? ORDER BY from_atom, relation",
             (atom_id,))]
-        superseded = [r["id"] for r in conn.execute(
-            "SELECT id FROM atoms WHERE supersedes=? ORDER BY id", (atom_id,))]
+        superseded = {r["id"] for r in conn.execute(
+            "SELECT id FROM atoms WHERE supersedes=?", (atom_id,))}
+        superseded.update(r["from_atom"] for r in conn.execute(
+            "SELECT from_atom FROM cont.links"
+            " WHERE to_atom=? AND relation='supersedes'", (atom_id,)))
         return {"atom": atom, "sources": sources, "events": events,
                 "links": {"outgoing": outgoing, "incoming": incoming},
-                "supersedes": atom["supersedes"], "superseded_by": superseded}
+                "entities": entities.entities_for_atom(conn, atom_id),
+                "supersedes": atom["supersedes"],
+                "superseded_by": sorted(superseded)}
     finally:
         conn.close()
 
@@ -752,6 +1228,14 @@ def stats(lib_path, cont_path) -> dict:
             "defensive": lib.execute(
                 "SELECT COUNT(*) FROM atoms WHERE defensive=1").fetchone()[0],
             "integrity": lib.execute("PRAGMA integrity_check").fetchone()[0],
+            "by_status": {r["status"]: r["n"] for r in lib.execute(
+                "SELECT status, COUNT(*) AS n FROM atoms GROUP BY status")},
+            "by_version": {r["v"]: r["n"] for r in lib.execute(
+                "SELECT extractor_version AS v, COUNT(*) AS n FROM atoms"
+                " GROUP BY extractor_version")},
+            "needs_review": lib.execute(
+                "SELECT COUNT(*) FROM atoms WHERE status='needs_review'"
+                ).fetchone()[0],
         }
     finally:
         lib.close()
@@ -886,6 +1370,47 @@ def main(argv=None) -> int:
     p = sub.add_parser("stats", help="counts + integrity for both DBs")
     _dir_args(p)
 
+    p = sub.add_parser(
+        "list-version",
+        help="list atoms minted by one extractor version (re-extraction set)")
+    p.add_argument("version")
+    _dir_args(p)
+
+    p = sub.add_parser(
+        "review",
+        help="list atoms awaiting human review (near-duplicate flags)")
+    _dir_args(p)
+
+    p = sub.add_parser(
+        "mark-superseded",
+        help="human review: mark an atom superseded (never deletes it)")
+    p.add_argument("atom_id")
+    _dir_args(p)
+    p.add_argument("--by", dest="by_atom", default=None,
+                   help="id of the atom that supersedes it")
+
+    p = sub.add_parser(
+        "mark-contradicted",
+        help="human review: mark an atom contradicted (never deletes it)")
+    p.add_argument("atom_id")
+    _dir_args(p)
+    p.add_argument("--by", dest="by_atom", default=None,
+                   help="id of the contradicting atom")
+
+    p = sub.add_parser(
+        "reindex",
+        help="(re)build the near-duplicate index for all atoms")
+    _dir_args(p)
+
+    p = sub.add_parser(
+        "entity",
+        help="record that an atom mentions an entity (deterministic uuid5 id)")
+    p.add_argument("atom_id")
+    p.add_argument("name")
+    _dir_args(p)
+    p.add_argument("--mention", default=None,
+                   help="exact mention text (default: the name)")
+
     args = parser.parse_args(argv)
     lib_path, cont_path = paths_for(args.dir)
     try:
@@ -932,6 +1457,29 @@ def main(argv=None) -> int:
                 return 1
         elif args.cmd == "stats":
             print(json.dumps(stats(lib_path, cont_path), indent=2, sort_keys=True))
+        elif args.cmd == "list-version":
+            rows = list_by_version(lib_path, args.version)
+            print(json.dumps(rows, indent=2, sort_keys=True))
+            print(f"{len(rows)} atom(s) with extractor_version={args.version}",
+                  file=sys.stderr)
+        elif args.cmd == "review":
+            rows = list_needs_review(lib_path)
+            print(json.dumps(rows, indent=2, sort_keys=True))
+            print(f"{len(rows)} atom(s) awaiting review", file=sys.stderr)
+        elif args.cmd == "mark-superseded":
+            result = mark_superseded(lib_path, cont_path, args.atom_id,
+                                     args.by_atom)
+            print(json.dumps(result, indent=2, sort_keys=True))
+        elif args.cmd == "mark-contradicted":
+            result = mark_contradicted(lib_path, cont_path, args.atom_id,
+                                       args.by_atom)
+            print(json.dumps(result, indent=2, sort_keys=True))
+        elif args.cmd == "reindex":
+            print(json.dumps(reindex_near_dup(lib_path), indent=2, sort_keys=True))
+        elif args.cmd == "entity":
+            result = add_entity_mention(lib_path, args.atom_id, args.name,
+                                        args.mention)
+            print(json.dumps(result, indent=2, sort_keys=True))
     except DualDbError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
