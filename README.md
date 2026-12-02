@@ -25,6 +25,15 @@ presented as finished V1 until it is tested running.
   original SHA-256s recorded. Proven in isolation only — a guarded
   stage run on real RSOS data is still needed before claiming the
   pipeline runs.
+- **`xovei-router/` — XOVEI Router Score v1.0 (2026-12-01):** the
+  C-728 scoring decision, implemented. An aggregate of all six scoring
+  variants in the corpus, built on the Handoff Core's advisory scorer:
+  score = 0.35·capability + 0.25·performance + 0.15·health +
+  0.15·availability + 0.10·track_record − 0.20·risk (balanced), with
+  ROUTE_PROPOSAL ≥ 0.65, REVIEW 0.45–0.65, ABSTAIN < 0.45, Guard-Stop
+  quarantine at risk > 0.8, and bucketing across all 18 build-map
+  buckets. 30/30 tests pass. UNCALIBRATED — weights are reasoned, not
+  fitted; scores never grant permission.
 
 Run the core tests:
 
