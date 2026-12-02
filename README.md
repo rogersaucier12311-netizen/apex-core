@@ -16,6 +16,15 @@ presented as finished V1 until it is tested running.
   acronym pairing, CLI, and 8 passing unit tests. It is an isolated
   baseline, explicitly NOT V1: it does not merge AGIOS 0.4.0, MOSA, the
   atomic extractor, the workforce, the gateway, or the Dashboard.
+- **`safe-run/` — Step 0 repair (2026-12-01):** the first fix toward a
+  running V1, following the fix order in the master file §6.10. Two
+  proven defects fixed and tested (10/10 unit tests pass): the guarded
+  pipeline refusing its own stages (RC-1/C-704 — the guard matched its
+  own argv) and the change detector reporting 441 present files as
+  "deleted" (C-709). Derived from the 2026-05-21 RSOS package, with
+  original SHA-256s recorded. Proven in isolation only — a guarded
+  stage run on real RSOS data is still needed before claiming the
+  pipeline runs.
 
 Run the core tests:
 

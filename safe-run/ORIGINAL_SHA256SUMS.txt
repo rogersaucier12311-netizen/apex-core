@@ -1,0 +1,7 @@
+# Original files these fixes derive from (2026-05-21 RSOS package_20260521_103818)
+# Local source tree: ~/workspace/agios-drive-inventory/work/dbx-b002/rsos_103818/package_20260521_103818/
+# The staged copies in safe-run/ differ from these originals ONLY in the
+# hunks documented in safe-run/README.md (verify with diff). The originals
+# were not modified.
+20f7c04cd2181e061d447f18d5513ea16720cecc64ad2a653b7d73f9f1e48025  bin/rsos_safe_run.sh
+f688d7f7d201f96017a50fef32c1e3f69c61b044f19286b358d6debdd9165353  engines/intake/source_change_detector.py
