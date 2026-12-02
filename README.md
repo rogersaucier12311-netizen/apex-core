@@ -53,7 +53,8 @@ presented as finished V1 until it is tested running.
   `atomic_library.db` (atoms + sources + FTS5) and `continuity.db`
   (hash-linked append-only ledger), with the read-back blocker solved:
   one `readback(atom_id)` returns atom + source + ledger events +
-  links. 10/10 tests pass. N-04 one-store decision still open.
+  links. 10/10 tests pass. N-04 one-store APPROVED 2026-12-02 (Roger);
+  the migration code is in `one-store/` below.
 - **`graph-engine/` — Graph engine core (2026-12-02):** working
   graph core, explicitly not the full AAGE: deterministic typed edges,
   BFS/path/components, chains materialized as composite atoms with
@@ -73,6 +74,23 @@ presented as finished V1 until it is tested running.
   bulkhead, SQLite persistence. 26/26 tests pass.
 - **`observability/` — Observability (2026-12-02):** structured JSON logs
   + daily digest command. 8/8 tests pass.
+- **`one-store/` — One-store migration, Step 2 follow-on (2026-12-02):**
+  single-file store with real foreign keys and a versioned, migratable
+  schema, replacing the dual-db pair (N-04 approved 2026-12-02). The 37
+  source files were re-extracted with the gated extractor v1.1 per
+  Roger's Q1 ruling (7,615 atoms, 0 quarantined, 0 drift). 32/32 tests
+  pass. Note: the ~280 MB store itself is not pushed (GitHub's 100 MB
+  limit) — rebuild it on demand from the migration code.
+- **`triladderal/` — Tri-Ladderal binding skeleton, Step 4 (2026-12-02):**
+  Oct 15 rulings canonical, definition parameterized pending Roger's
+  family pick. 42/42 tests pass.
+- **`acls/` — ACLS code skeleton, Step 5 (2026-12-02):** SIDED/SIDID/TRIAD
+  from the Oct 15 rulings. 35/35 tests pass.
+- **`rre/` — Recursive Research Engine executable (2026-12-02):** RRE v2.0
+  methodology as a runnable stdlib tool with CLI. 79/79 tests pass.
+- **`shed-bridge/` — Shed LoRa/WiFi bridge (2026-12-02):** MicroPython
+  firmware + config + runbook + host-side simulation tests. 81/81 tests
+  pass. Needs real hardware to verify.
 
 Run the core tests:
 

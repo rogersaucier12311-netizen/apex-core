@@ -696,5 +696,32 @@ class TestCLI(CalibrationTestBase):
             cli_mod.main(["golden", "--db", self.db, "list"]), 0)
 
 
+class TestDDMBurnIn(unittest.TestCase):
+    """Regression: DDM must not fire drift on a cold start (Dec 2026).
+
+    The run-#2 error stream (40 outcomes, first two correct, 13 wrong
+    total) froze the loop because the running minimum was tracked from
+    t = 1: an error-free start pinned p_min = s_min = 0, so the drift
+    threshold was 0 and any later error rate read as drift.
+    """
+
+    def test_cold_start_stream_is_stable(self):
+        seq = "1101101010111011110100001001011111111111"
+        errors = [0 if c == "1" else 1 for c in seq]
+        result = stats_mod.ddm_status(errors)
+        self.assertEqual(result["status"], "stable")
+        self.assertGreater(result["p_min"], 0.0)
+
+    def test_genuine_rise_still_fires(self):
+        # 30 correct, then 30 wrong: a real rise must still trip drift.
+        errors = [0] * 30 + [1] * 30
+        result = stats_mod.ddm_status(errors)
+        self.assertEqual(result["status"], "drift")
+
+    def test_error_free_stream_is_stable(self):
+        result = stats_mod.ddm_status([0] * 40)
+        self.assertEqual(result["status"], "stable")
+
+
 if __name__ == "__main__":
     unittest.main()

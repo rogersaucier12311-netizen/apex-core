@@ -1,0 +1,301 @@
+{
+  "generated": "2026-12-02",
+  "query": "case-insensitive 'recursive research' over atoms.jsonl (6,701 atoms)",
+  "also_checked": "word-boundary 'RRE' over atoms.jsonl and atoms_AUG18.jsonl: 0 hits in both",
+  "counts": {
+    "atoms_total": 6701,
+    "hits": 39,
+    "distinct_ids": 39,
+    "buckets": [
+      "00_CORE_LOGIC"
+    ],
+    "source_files": [
+      "/storage/emulated/0/RS_OS_INTAKE/00_DROPBOX_UNSORTED/APEX_CANONICAL_CORE_20260415_133815.bak.md",
+      "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_00_DROPBOX_FULL_RIP/04_VALUE_EXTRACTION/value_extraction_index.jsonl",
+      "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/01_PARENT_COMPANY_SUBSIDIARIES.jsonl",
+      "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/04_FUNDING_BOOTSTRAP.jsonl",
+      "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/08_ALGORITHM_LADDER_MATH.jsonl",
+      "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/10_FUTURE_TECH_RESEARCH.jsonl",
+      "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/16_VISUAL_NOTES_SCREENSHOTS.jsonl",
+      "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERY_SAFE_RESUME_ATOMS.jsonl"
+    ],
+    "naming_engine_explicitly": 4
+  },
+  "note": "All 39 hits quote or neighbour the same passage ('[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge base - GAP-FILL LOGIC...') with different surrounding text; treat as one attested passage captured 39 times, not 39 independent attestations. The acronym 'RRE' itself has 0 word-boundary hits in either atom file.",
+  "atoms": [
+    {
+      "id": "ATOM_0c6cf2e4849709bd2a",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_1047aef3a895010e65",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_12bd540b23241b73d0",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERY_SAFE_RESUME_ATOMS.jsonl",
+      "context": "inherit the \"DNA Handshake\" from Row 2. ###: [INTELLIGENCE_PROTOCOL] ### - PRIMARY_LEG: Section 2 (Recursive Research Engine) | VISUAL_NOTES_SCREENSHOTS safe evidence \u2014 Maintenance logs.pdf.txt | _apex_normalized_text",
+      "names_engine": true
+    },
+    {
+      "id": "ATOM_1cc9eea3fc3416c4f7",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_1cfe00c0fce0548bfb",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERY_SAFE_RESUME_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_1fbd1414feb82b0b3f",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_00_DROPBOX_FULL_RIP/04_VALUE_EXTRACTION/value_extraction_index.jsonl",
+      "context": "RESTRAINT: Spending circuit breakers and \\\"One-Way Door\\\" logic for high-risk moves.\", \"[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]\", \"[SECTION 3: THE 100-TOPIC DEPARTMENTAL CLUSTERS]\", \"[SECTION 4: OPERATI",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_28040c856885e55efa",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/04_FUNDING_BOOTSTRAP.jsonl",
+      "context": "ITY RESTRAINT: Spending circuit breakers and \\\"One-Way Door\\\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_2f60114c76eef1a7a5",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/01_PARENT_COMPANY_SUBSIDIARIES.jsonl",
+      "context": "ITY RESTRAINT: Spending circuit breakers and \\\"One-Way Door\\\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_307dca89990e9b7b3c",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_3266702c9f7211b8a0",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_45238a0d212f44823d",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_48123aac085b97358e",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_481d8310179ee75426",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_49b8f3ae64c2ad1026",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/01_PARENT_COMPANY_SUBSIDIARIES.jsonl",
+      "context": "ER-FORTRESS: Anti-hacking firewalls, Prompt-Injection protection, and Canary tokens.\", \"[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]\\n- MISSION: Act as the Primary Research Department to build a 10x knowledg",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_4d13fbf5205aaf7994",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/00_DROPBOX_UNSORTED/APEX_CANONICAL_CORE_20260415_133815.bak.md",
+      "context": "ts inherit the \"DNA Handshake\" from Row 2.###: [INTELLIGENCE_PROTOCOL] ###- PRIMARY_LEG: Section 2 (Recursive Research Engine)- DIRECTIVE: Execute 10X Expansion Logic. - 5 CRITICAL severity issues identified. - Remedia",
+      "names_engine": true
+    },
+    {
+      "id": "ATOM_58a3db7dd097865abf",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/16_VISUAL_NOTES_SCREENSHOTS.jsonl",
+      "context": "nt\\n### [MASTER SYSTEM AUDIT: THE 8-LEGGED GENERIC AI STRUCTURE & KNOWLEDGE DNA] ###\", \"[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]\\n- MISSION: Act as the Primary Research Department to build a 10x knowledg",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_5d44ac3d695c3bed7f",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERY_SAFE_RESUME_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_651506ad7f1f8e6edc",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_653fa13fcc72e95ac6",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_66f9cab3890a3e6a72",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "inherit the \"DNA Handshake\" from Row 2. ###: [INTELLIGENCE_PROTOCOL] ### - PRIMARY_LEG: Section 2 (Recursive Research Engine) | VISUAL_NOTES_SCREENSHOTS evidence \u2014 Maintenance logs.pdf | Maintenance logs.pdf | d40c772",
+      "names_engine": true
+    },
+    {
+      "id": "ATOM_79cfebaf462461ac91",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERY_SAFE_RESUME_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_7b21af72d8d2ddd288",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_7bd959b58fde45c9e0",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_7c144d78cf5d551aa1",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_803123c8772bf975f5",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/08_ALGORITHM_LADDER_MATH.jsonl",
+      "context": "RESTRAINT: Spending circuit breakers and \\\"One-Way Door\\\" logic for high-risk moves.\\n\\n[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]\\n- MISSION: Act as the Primary Research Department to build a 10x knowledg",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_81c28d97796240d4c6",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "inherit the \"DNA Handshake\" from Row 2. ###: [INTELLIGENCE_PROTOCOL] ### - PRIMARY_LEG: Section 2 (Recursive Research Engine) | VISUAL_NOTES_SCREENSHOTS evidence \u2014 APEX_AI_STUDIO_APP_V18_RECURSIVE_REFINERY_CODE_INTELL",
+      "names_engine": true
+    },
+    {
+      "id": "ATOM_8625bba79b5c6961e2",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_86da296e587a74db50",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERY_SAFE_RESUME_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_8be2b78338ffd0add8",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_9d7126ec92b37943c0",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_CORPUS_BLUEPRINT_PASS/10_FUTURE_TECH_RESEARCH.jsonl",
+      "context": "T: Spending circuit breakers and \\\"One-Way Door\\\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_a7768ae2fea34241f3",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_ac5d02601f17aca99e",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_b776d42cd7dea3d7e3",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_b7ccca0088815381c5",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_bcb0574d5c21fb9923",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_c38a6f9a8c32bf4fb8",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_c3ab5f7e1dd2e8de3c",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_d679ce91df148f0aa5",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "OCITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves.[SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE]- MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    },
+    {
+      "id": "ATOM_f9f11b9dfa3e4ddf1d",
+      "bucket": "00_CORE_LOGIC",
+      "source": "/storage/emulated/0/RS_OS_INTAKE/20_EXPORTS/APEX_TARGETED_RECOVERY_EXTRACTION/LATEST_TARGETED_RECOVERED_ATOMS.jsonl",
+      "context": "CITY RESTRAINT: Spending circuit breakers and \"One-Way Door\" logic for high-risk moves. [SECTION 2: RECURSIVE RESEARCH & KNOWLEDGE BASE ENGINE] - MISSION: Act as the Primary Research Department to build a 10x knowledge",
+      "names_engine": false
+    }
+  ]
+}

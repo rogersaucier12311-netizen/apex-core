@@ -193,7 +193,12 @@ def ddm_status(errors):
     Returns {"status": "stable"|"warning"|"drift", "p": ..., "p_min": ...}.
     Warning: p_t + s_t >= p_min + 2*s_min. Drift: >= p_min + 3*s_min.
     Needs at least 30 points before it can fire — before that the
-    running minimum is meaningless.
+    running minimum is meaningless. Burn-in: the minimum is tracked
+    only from t >= 30, and only at points with nonzero variance. An
+    error-free start otherwise pins p_min = s_min = 0, which makes the
+    drift threshold 0 and any later error rate read as drift
+    (cold-start false alarm, Dec 2026: 40 outcomes, first two correct,
+    p_min 0.0, final p 0.325, loop frozen on a falling error rate).
     """
     if len(errors) < 30:
         return {"status": "insufficient data",
@@ -206,8 +211,12 @@ def ddm_status(errors):
     for t, err in enumerate(errors, start=1):
         p_t = sum(errors[:t]) / t
         s_t = math.sqrt(p_t * (1.0 - p_t) / t) if t > 0 else 0.0
-        if p_min is None or (p_t + s_t) < (p_min + s_min):
+        if t >= 30 and s_t > 0 and (
+                p_min is None or (p_t + s_t) < (p_min + s_min)):
             p_min, s_min = p_t, s_t
+    if p_min is None:
+        # No error has occurred anywhere in the stream.
+        return {"status": "stable", "p": p_t, "p_min": 0.0}
     if p_t + s_t >= p_min + 3 * s_min:
         status = "drift"
     elif p_t + s_t >= p_min + 2 * s_min:

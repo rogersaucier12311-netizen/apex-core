@@ -1,0 +1,194 @@
+{
+  "checks": {
+    "V-1": {
+      "detail": {
+        "atoms": 7615,
+        "events": 7618,
+        "links": 0,
+        "pair": {
+          "atoms": 7615,
+          "events": 7617,
+          "links": 0,
+          "sources": 36
+        },
+        "sources": 36
+      },
+      "passed": true
+    },
+    "V-10": {
+      "detail": {
+        "by_status": {
+          "active": 7615
+        },
+        "by_version": {
+          "extractor/1.1": 7615
+        },
+        "integrity": "ok",
+        "needs_review": 0
+      },
+      "passed": true
+    },
+    "V-12": {
+      "detail": "not run here: re-ingest proof appends an ingest event; run ingest_file() on the same input and expect stored_new=0, skipped_duplicate=<atoms>",
+      "passed": false
+    },
+    "V-2": {
+      "detail": {
+        "count": 7615,
+        "extra_in_new": [],
+        "missing_in_new": []
+      },
+      "passed": true
+    },
+    "V-3": {
+      "detail": {
+        "atoms": 7615,
+        "distinct_content_hash": 7615,
+        "distinct_ids": 7615
+      },
+      "passed": true
+    },
+    "V-4": {
+      "detail": {
+        "atoms": 7615,
+        "fts_rows": 7615,
+        "xovei_diff": [],
+        "xovei_new": 1217,
+        "xovei_pair": 1217
+      },
+      "passed": true
+    },
+    "V-5": {
+      "detail": {
+        "atoms": 7615,
+        "mismatched_sources": 0,
+        "sum_atom_count": 7615
+      },
+      "passed": true
+    },
+    "V-6": {
+      "detail": {
+        "events": 7618,
+        "expected_events": 7618,
+        "head_before_migration": "0cdaad1cb42cc23e29814038b655ed2b98aa8e59e3a9687571b3a41eee89bb5d",
+        "migration_seq": 7618,
+        "pair_head": "0cdaad1cb42cc23e29814038b655ed2b98aa8e59e3a9687571b3a41eee89bb5d",
+        "valid": true
+      },
+      "passed": true
+    },
+    "V-7": {
+      "detail": {
+        "dangling": [],
+        "dangling_count": 0
+      },
+      "passed": true
+    },
+    "V-8": {
+      "detail": {
+        "attempts": {
+          "delete_blocked": true,
+          "ghost_link_blocked": true,
+          "ghost_source_blocked": true
+        },
+        "foreign_key_check_rows": 0,
+        "passed": true
+      },
+      "passed": true
+    },
+    "V-9": {
+      "detail": {
+        "expected_differences": [
+          "run_id",
+          "extracted_at",
+          "extractor_version",
+          "confidence",
+          "norm_hash",
+          "status"
+        ],
+        "passed": true,
+        "problems": [],
+        "sampled": 16
+      },
+      "passed": true
+    }
+  },
+  "deltas": {
+    "atoms_after": 7615,
+    "atoms_before": 7615,
+    "atoms_extra_vs_pair": [],
+    "atoms_missing_vs_pair": [],
+    "by_version": {
+      "extractor/1.1": 7615
+    },
+    "quarantined": 0,
+    "run_id": "reextract-20261202"
+  },
+  "destination": "/home/hatch/workspace/github-apex-core/one-store/agios_store.db",
+  "events_copied": 7617,
+  "ingest": {
+    "batches": 8,
+    "received": 7615,
+    "skipped_duplicate": 0,
+    "sources": [
+      "/home/hatch/workspace/agios-drive-inventory/AGGREGATED_MASTER_FILE_V1.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_ASN_SLK_QUEUED.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_CON_B005.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B002.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B003.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B004.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B005.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B006.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B007.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B008.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B009.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B010.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DBX_B011.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DROPBOX_TOP.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B002_B003_LEFTOVERS.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B004_REDACTED_REVIEW.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B005.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B006.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B006_IMAGES.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B007.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B008.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B009.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B010.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B011.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B012.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B013.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B014.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_DRV_B015.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_PRIORITY_1-5.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_PRIORITY_11-14.md",
+      "/home/hatch/workspace/agios-drive-inventory/L1_PRIORITY_6-10.md",
+      "/home/hatch/workspace/agios-drive-inventory/L2_SUBJECT_REPORTS.md",
+      "/home/hatch/workspace/agios-drive-inventory/work/codex168651.pdf",
+      "/home/hatch/workspace/agios-drive-inventory/work/dropbox_l1/building_autonomous.pdf",
+      "/home/hatch/workspace/agios-drive-inventory/work/dropbox_l1/laneb.pdf",
+      "/home/hatch/workspace/agios-drive-inventory/work/dropbox_l1/triladderal.pdf"
+    ],
+    "stored_new": 7615
+  },
+  "links_copied": 0,
+  "migrated_from": "dualdb-1",
+  "migration_event_hash": "7627fc2c450aca3c55eeebfa110e54f5f4b91adda00bf835c8e2dda0c873609b",
+  "migration_event_seq": 7618,
+  "pair_fingerprint": {
+    "atomic_library_backup_sha256": "a4895f6246ee9208dd40c4eed7f56329577ce9f32fcb8e1171f80d03bedd31dd",
+    "atomic_library_sha256": "58852c3a1355e18cafbd63a5ae0f5e7557c38d76b463acc85f740b32bb1c02e5",
+    "atoms": 7615,
+    "continuity_backup_sha256": "4aa2963fa3a279b8fe1b49fccdf97293fd802882796cf66c7b418bd4c829adde",
+    "continuity_sha256": "0274942723a978f02248c89c711bb3a66a44c25c1e9a28a501d08f8af1450542",
+    "events": 7617,
+    "ledger_head": "0cdaad1cb42cc23e29814038b655ed2b98aa8e59e3a9687571b3a41eee89bb5d",
+    "links": 0,
+    "sources": 36
+  },
+  "passed": true,
+  "pending_checks": [
+    "V-12"
+  ],
+  "previous_run_id": "run1-20261201",
+  "schema_version": "onestore-1"
+}
