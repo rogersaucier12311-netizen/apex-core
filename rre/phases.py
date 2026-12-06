@@ -101,10 +101,18 @@ PHASE_IDS = [p["id"] for p in PHASES]
 
 # ---------------------------------------------------------------------------
 # The 46 files (8 white papers + core 01-28 + implementation 29-38).
-# 8 + 28 + 10 = 46. Titles below are from the NotebookLM extraction's
-# "RRE" note and the Apex Strategies FILE-series listing. Entries with
-# title None are NOT named anywhere in the corpus — the corpus is silent,
-# so this module says so instead of guessing.
+# 8 + 28 + 10 = 46.
+#
+# The eight white-paper titles come from RRE.pdf, which is the NotebookLM
+# master prompt (1AaBB2X83X8_tNGfV0HZ5XtZjphXS-V2pmDS47sY19dY) and does
+# enumerate them. An earlier revision of this module set all eight to
+# None with the note "not enumerated in the corpus"; that was wrong —
+# the note is in the corpus and is the primary spec for this phase set.
+# Corrected 2026-12-06, AUDIT_REPORT_2026-12-06.md §6 correction 1.
+#
+# Core titles are from the Apex Strategies FILE-series listing. Entries
+# with title None are genuinely silent in the corpus; this module says
+# so rather than guessing.
 # ---------------------------------------------------------------------------
 _CORE_TITLES = {
     "01": "Meta-Research Methodology",
@@ -134,6 +142,18 @@ _CORE_TITLES = {
     # 08, 09, 25, 28: absent / not named in the corpus.
 }
 
+# WP1-WP8, verbatim from RRE.pdf (the NotebookLM master prompt).
+_WP_TITLES = {
+    1: "Self-Validation",
+    2: "Provenance",
+    3: "Mathematics",
+    4: "Data Integration",
+    5: "Future Technology Scanner",
+    6: "Social Media Integration",
+    7: "Universal Variable Discovery",
+    8: "Phase Execution",
+}
+
 _IMPL_TITLES = {
     "29": "Python backend",
     "30": "Database schema",
@@ -155,8 +175,8 @@ def _build_files():
             {
                 "id": "WP-%d" % n,
                 "kind": "white-paper",
-                "title": None,
-                "note": "One of the 8 white papers in the RRE note; not enumerated in the corpus.",
+                "title": _WP_TITLES[n],
+                "note": None,
             }
         )
     for n in range(1, 29):

@@ -14,6 +14,12 @@ Safety gates (deliberate, from the corpus record):
   when encryption or the fallback AP is enabled — the corpus already
   has exposed-credential history on this network (E-12/E-13).
 * Refuses to start the fallback AP on the placeholder passphrase.
+* Refuses to transmit UNENCRYPTED unless ALLOW_PLAINTEXT is explicitly
+  set in config.py. LORA_KEY = None used to mean "run in the clear,
+  silently"; a node flashed from the shipped config printed
+  ``encrypted=False`` and passed every test. The radio is the whole
+  point of the board, so a missing key is now a startup failure, not a
+  quiet downgrade (audit finding 1.1, AUDIT_REPORT_2026-12-06.md).
 * The LoRa path is the BACKCHANNEL (corpus priority order: flash the
   NAT router first, door-gap test, cantenna, SOCKS serial, LoRa
   backup — DRV-B005). It carries small JSON/telemetry, not bulk
@@ -45,11 +51,29 @@ def _fail(msg):
     raise SystemExit(msg)
 
 
+def plaintext_allowed():
+    """True only when config.py explicitly opts into an unencrypted link.
+
+    Defaults to False when the flag is absent, so an older config file
+    (which has no ALLOW_PLAINTEXT) fails closed.
+    """
+    return getattr(config, "ALLOW_PLAINTEXT", False) is True
+
+
 def main():
     if config.WIFI_PASSWORD in PLACEHOLDER_PASSWORDS:
         _fail("WIFI_PASSWORD is still a placeholder")
     if config.LORA_KEY is not None and len(config.LORA_KEY) != 16:
         _fail("LORA_KEY must be exactly 16 bytes (AES-128) or None")
+    if config.LORA_KEY is None and not plaintext_allowed():
+        # The README advertises an AES-128 backchannel. A None key used
+        # to select a plaintext link with no warning and no failing
+        # test; it now stops the boot instead.
+        _fail("LORA_KEY is None: refusing to run an UNENCRYPTED LoRa "
+              "link. Set LORA_KEY to 16 random bytes on the device "
+              "(import os; os.urandom(16)), or set ALLOW_PLAINTEXT = "
+              "True in config.py if you are bench-testing without a "
+              "radio key. The link is ~1-5 km of plaintext JSON.")
     if config.AP_FALLBACK_ENABLED and (
             config.AP_PASSWORD in PLACEHOLDER_PASSWORDS
             or len(config.AP_PASSWORD) < 12):

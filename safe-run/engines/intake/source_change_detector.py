@@ -26,11 +26,21 @@ CONTINUITY_DB = Path(CONFIG["paths"]["continuity_db"])
 OUT_JSON = ROOT / "outputs/manifests/source_change_report.json"
 OUT_MD = ROOT / "outputs/specs/SOURCE_CHANGE_REPORT.md"
 
+# Must stay equal to extractor.EXTRACTABLE_EXTENSIONS in
+# extractor/extractor.py. These two lists drifted once already: intake
+# watched .pdf/.docx/.odt while the extractor's documented set did not
+# include them, so nobody could tell which set was authoritative
+# (audit finding 3.1). tests/test_extension_sets.py pins them together.
 ALLOWED_EXTENSIONS = {
     ".txt", ".md", ".json", ".jsonl", ".csv", ".tsv",
     ".py", ".js", ".sh", ".yaml", ".yml", ".xml",
     ".html", ".htm", ".docx", ".odt", ".pdf"
 }
+
+# Extensions deliberately NOT decoded yet. Kept out of
+# ALLOWED_EXTENSIONS so intake does not promise text it cannot get, but
+# named here so a review can see the gap is known.
+DEFERRED_EXTENSIONS = {".zst"}
 
 def now():
     return datetime.now(timezone.utc).isoformat()

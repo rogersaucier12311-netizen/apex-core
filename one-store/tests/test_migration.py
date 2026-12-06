@@ -56,8 +56,32 @@ OLD_ATOMS_JSONL = RUN_DIR / "atoms.jsonl"  # pre-gate, rejected (Q1)
 # tempfile's own default (so backup()'s restore check also lands
 # there when run under tests).
 TEST_TMP_ROOT = Path.home() / "workspace" / ".one-store-test-tmp"
-TEST_TMP_ROOT.mkdir(parents=True, exist_ok=True)
-os.environ.setdefault("TMPDIR", str(TEST_TMP_ROOT))
+
+
+def _tmp_root():
+    """Create the workspace temp root only when a test needs it.
+
+    This module used to mkdir at import time, so even a collection-only
+    run left a directory behind.
+    """
+    TEST_TMP_ROOT.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("TMPDIR", str(TEST_TMP_ROOT))
+    return TEST_TMP_ROOT
+
+
+# The corpus fixtures these tests need live outside the repository and
+# are not shipped with it. Absent fixtures must SKIP, not fail: a
+# reviewer cloning the repo got 6 red tests that had nothing to do with
+# the code (audit finding 4.3).
+FIXTURES_PRESENT = (PAIR_LIB.is_file() and PAIR_CONT.is_file()
+                    and ATOMS_JSONL.is_file() and OLD_ATOMS_JSONL.is_file())
+MISSING = [str(p) for p in (PAIR_LIB, PAIR_CONT, ATOMS_JSONL, OLD_ATOMS_JSONL)
+           if not p.is_file()]
+NEEDS_FIXTURES = unittest.skipUnless(
+    FIXTURES_PRESENT,
+    "corpus fixtures not present (%d missing, e.g. %s); these are "
+    "machine-local inputs, not repository content"
+    % (len(MISSING), MISSING[0] if MISSING else ""))
 
 PAIR_HEAD = "0cdaad1cb42cc23e29814038b655ed2b98aa8e59e3a9687571b3a41eee89bb5d"
 
@@ -65,7 +89,7 @@ PAIR_HEAD = "0cdaad1cb42cc23e29814038b655ed2b98aa8e59e3a9687571b3a41eee89bb5d"
 class MigrationCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(
-            prefix="onestore-mig-", dir=str(TEST_TMP_ROOT))
+            prefix="onestore-mig-", dir=str(_tmp_root()))
         self.dir = Path(self.tmp.name)
         self.db = str(self.dir / "agios_store.db")
 
@@ -73,6 +97,7 @@ class MigrationCase(unittest.TestCase):
         self.tmp.cleanup()
 
     # -- full ingest of the fresh re-extraction -----------------------
+    @NEEDS_FIXTURES
     def test_reextract_matches_pair_atom_ids(self):
         """The gated re-extraction reproduces the pair's atoms exactly:
         same 7,615 ids, 0 missing, 0 extra — zero drift (Option A)."""
@@ -84,6 +109,7 @@ class MigrationCase(unittest.TestCase):
         self.assertEqual(len(fresh_ids), 7615)
         self.assertEqual(fresh_ids, old_ids)
 
+    @NEEDS_FIXTURES
     def test_full_ingest_7615_atoms_zero_duplicates(self):
         summary = one_store.ingest_file(
             str(ATOMS_JSONL), self.db, batch_size=1000)
@@ -118,6 +144,7 @@ class MigrationCase(unittest.TestCase):
         self.assertEqual(summary2["skipped_duplicate"], 7615)
         self.assertEqual(one_store.stats(self.db)["atoms"], 7615)
 
+    @NEEDS_FIXTURES
     def test_full_store_ledger_valid_and_readback(self):
         one_store.ingest_file(
             str(ATOMS_JSONL), self.db, batch_size=1000)
@@ -180,6 +207,7 @@ class MigrationCase(unittest.TestCase):
         self.assertGreater(pair_n, 0)
 
     # -- migrate_from_pair end to end -----------------------------------
+    @NEEDS_FIXTURES
     def test_migrate_from_pair_end_to_end(self):
         dest = str(self.dir / "migrated.db")
         report = one_store.migrate_from_pair(
@@ -270,6 +298,7 @@ class MigrationCase(unittest.TestCase):
         bak = one_store.backup(dest, str(self.dir / "bak"))
         self.assertTrue(bak["restore_check"]["passed"])
 
+    @NEEDS_FIXTURES
     def test_migrate_rejects_pregate_jsonl(self):
         # Q1 ruling: the pre-gate atoms.jsonl has no extractor_version
         # / confidence and must be rejected by the migration — no

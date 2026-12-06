@@ -65,6 +65,19 @@ ORIGINAL_ROOT = Path(os.environ.get(
 ORIGINAL_GUARD = ORIGINAL_ROOT / "bin" / "rsos_safe_run.sh"
 ORIGINAL_DETECTOR = ORIGINAL_ROOT / "engines" / "intake" / "source_change_detector.py"
 
+# These tests reproduce RC-1 / C-709 against the ORIGINAL 2026-05-21
+# tree, which lives in a Dropbox package outside the repository. When it
+# is absent the tests are evidence-for-hire, not a code check, and must
+# skip with a reason instead of erroring (audit finding 4.3). Point
+# RSOS_ORIGINAL_TREE at the package to run them.
+ORIGINAL_TREE_PRESENT = (ORIGINAL_GUARD.is_file()
+                         and ORIGINAL_DETECTOR.is_file())
+NEEDS_ORIGINAL = unittest.skipUnless(
+    ORIGINAL_TREE_PRESENT,
+    "original 2026-05-21 RSOS package not present at %s (set "
+    "RSOS_ORIGINAL_TREE); these tests regenerate the historical bug, "
+    "they do not exercise this repo's code" % ORIGINAL_ROOT)
+
 STAGE_CMD = ["bash", "bin/run_pipeline_stage_4.sh"]
 
 
@@ -133,6 +146,7 @@ def make_detector_project(tmp, rows):
     return root, dropbox, config
 
 
+@NEEDS_ORIGINAL
 class GuardTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -311,6 +325,7 @@ class DetectorTests(unittest.TestCase):
         dest.write_text(patched_text, encoding="utf-8")
         return dest
 
+    @NEEDS_ORIGINAL
     def test_T8_original_reports_skipped_as_deleted(self):
         """C-709 reproduced: the original detector calls a present
         skipped-extension file 'deleted'."""

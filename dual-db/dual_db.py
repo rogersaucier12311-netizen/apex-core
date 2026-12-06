@@ -500,6 +500,19 @@ def validate_atom(raw) -> dict:
 # Ledger (continuity.db) — hash-linked append-only events
 # ---------------------------------------------------------------------------
 
+def _event_id(kind: str, payload: dict, ts: str) -> str:
+    """Deterministic event id from (kind, payload, ts).
+
+    Replay of the same ingest inside the same second mints the same id,
+    so a caller can skip it. A random UUID guaranteed a new row on every
+    re-run, which duplicated the audit trail (audit finding 3.3).
+    """
+    digest = sha256_hex(
+        canonical_json({"kind": kind, "payload": payload, "ts": ts})
+        .encode("utf-8"))
+    return "evt_" + digest[:32]
+
+
 def _append_event(conn: sqlite3.Connection, kind: str, payload: dict,
                   ts: str | None = None) -> dict:
     """Append one event to ``cont.events`` inside the caller's transaction.
@@ -515,7 +528,7 @@ def _append_event(conn: sqlite3.Connection, kind: str, payload: dict,
         "SELECT hash FROM cont.events ORDER BY seq DESC LIMIT 1").fetchone()
     prev_hash = prev_row["hash"] if prev_row else GENESIS
     event = {
-        "id": "evt_" + uuid.uuid4().hex,
+        "id": _event_id(kind, payload, ts or now_iso()),
         "seq": seq,
         "ts": ts or now_iso(),
         "kind": kind,
@@ -570,7 +583,7 @@ def _append_event_with_schema(conn: sqlite3.Connection, kind: str, payload: dict
         "SELECT hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
     prev_hash = prev_row["hash"] if prev_row else GENESIS
     event = {
-        "id": "evt_" + uuid.uuid4().hex,
+        "id": _event_id(kind, payload, ts or now_iso()),
         "seq": seq,
         "ts": ts or now_iso(),
         "kind": kind,

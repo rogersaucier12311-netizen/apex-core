@@ -28,16 +28,31 @@ def _load(name, path):
 
 
 _ONE_STORE = Path(__file__).resolve().parent.parent
-_DUAL_DB = Path.home() / "workspace" / "github-apex-core" / "dual-db"
+# dual-db is a SIBLING subproject in this repository. This used to be a
+# hardcoded ~/workspace/github-apex-core/dual-db, i.e. a path that only
+# exists on the machine it was written on, so the module failed to
+# import anywhere else (audit finding 4.3).
+_DUAL_DB = _ONE_STORE.parent / "dual-db"
 
-os_near_dup = _load("os_near_dup", _ONE_STORE / "near_dup.py")
-db_near_dup = _load("db_near_dup", _DUAL_DB / "near_dup.py")
-os_entities = _load("os_entities", _ONE_STORE / "entities.py")
-db_entities = _load("db_entities", _DUAL_DB / "entities.py")
+if (_DUAL_DB / "near_dup.py").is_file():
+    os_near_dup = _load("os_near_dup", _ONE_STORE / "near_dup.py")
+    db_near_dup = _load("db_near_dup", _DUAL_DB / "near_dup.py")
+    os_entities = _load("os_entities", _ONE_STORE / "entities.py")
+    db_entities = _load("db_entities", _DUAL_DB / "entities.py")
+else:  # pragma: no cover - checkout without the sibling subproject
+    os_near_dup = db_near_dup = os_entities = db_entities = None
+
+SIBLING_PRESENT = db_near_dup is not None
+NEEDS_SIBLING = unittest.skipUnless(
+    SIBLING_PRESENT, "dual-db sibling subproject not present")
 
 RUN_DIR = Path.home() / "workspace" / "goals" / "agios-v1-core-build" / \
     "hidden_files" / "processing-run-2026-12-01"
 ATOMS_JSONL = RUN_DIR / "atoms.jsonl"
+NEEDS_ATOMS = unittest.skipUnless(
+    ATOMS_JSONL.is_file(),
+    "atom sample fixture not present at %s (machine-local input, not "
+    "repository content)" % ATOMS_JSONL)
 
 
 def load_sample(n=300, seed=7):
@@ -47,7 +62,9 @@ def load_sample(n=300, seed=7):
     return random.sample(atoms, n)
 
 
+@NEEDS_SIBLING
 class ParityCase(unittest.TestCase):
+    @NEEDS_ATOMS
     def test_simhash_identical_on_corpus_sample(self):
         for a in load_sample():
             self.assertEqual(
@@ -172,6 +189,7 @@ class ParityCase(unittest.TestCase):
                 if decision["candidate"] else None)
         self.assertEqual(results["os"], results["db"])
 
+    @NEEDS_ATOMS
     def test_atom_id_and_hash_rules_identical(self):
         for a in load_sample(100, seed=11):
             self.assertEqual(one_store.atom_id_for(a["content"]),
@@ -185,6 +203,8 @@ class ParityCase(unittest.TestCase):
         self.assertEqual(one_store.atom_id_for("a b c"),
                          one_store.atom_id_for("  a\n\n b\t c  "))
 
+    @unittest.skipUnless((RUN_DIR / "db" / "continuity.db").is_file(),
+                         "pair continuity.db fixture not present")
     def test_ledger_envelope_identical(self):
         # Recompute a hash with the one-store helpers over a dual-db
         # event shape and confirm the formula matches: same canonical

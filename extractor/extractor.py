@@ -123,6 +123,9 @@ __all__ = [
     "EXTRACTOR_VERSION",
     "HANDOFF_ATOM_TYPES",
     "TEXT_EXTENSIONS",
+    "BINARY_EXTENSIONS",
+    "EXTRACTABLE_EXTENSIONS",
+    "DEFERRED_EXTENSIONS",
     "MAX_CHUNK_CHARS",
     "MIN_ATOM_CHARS",
 ]
@@ -163,6 +166,31 @@ TEXT_EXTENSIONS = {
     ".xml",
     ".html",
     ".htm",
+}
+
+# Formats extract_text() dispatches to a binary reader. Kept separate so
+# the report can distinguish "text file" from "needed a parser".
+BINARY_EXTENSIONS = {
+    ".pdf",
+    ".docx",
+    ".odt",
+}
+
+# Everything extract_text() can actually read. An earlier revision left
+# pdf/docx/odt out of TEXT_EXTENSIONS while extract_text() branched to
+# them anyway, so the documented set and the real set disagreed — and
+# safe-run's intake allow-list (which does include them) was the only
+# place the truth was written down. This is now the single set.
+EXTRACTABLE_EXTENSIONS = TEXT_EXTENSIONS | BINARY_EXTENSIONS
+
+# Recognised but not decoded here. `.zst` matters: four of the seventeen
+# files in the corpus dump are zstd-compressed PDF bibles, and before
+# this they were counted as `failed` with "unsupported_extension",
+# which reads as corruption rather than "we did not implement this".
+# They are reported as `skipped` with a reason instead, so the report
+# never hides a whole source behind a failure count.
+DEFERRED_EXTENSIONS = {
+    ".zst": "zstd_compressed: decompress before extraction",
 }
 
 MAX_CHUNK_CHARS = 1800
@@ -426,6 +454,9 @@ def extract_text(path: Path):
     the caller reports it as ``failed`` and mints no atoms.
     """
     ext = path.suffix.lower()
+    if ext in DEFERRED_EXTENSIONS:
+        raise ExtractionFailure("deferred_extension: %s"
+                                % DEFERRED_EXTENSIONS[ext])
     if ext in TEXT_EXTENSIONS:
         return clean_text(read_text_file(path)), {"format": "text"}
     if ext == ".docx":
@@ -515,7 +546,14 @@ def extract_file(path: Path, run_id: str, seen_ids: set, quarantined=None):
     try:
         text, detail = extract_text(path)
     except ExtractionFailure as exc:
-        return [], "failed", {"reason": str(exc), "source_sha256": source_sha}
+        reason = str(exc)
+        # A format this build does not decode is not a failure; it is a
+        # known gap. Reporting it as `failed` hid four corpus files
+        # behind what looked like corruption.
+        status = "skipped" if reason.startswith("deferred_extension:") \
+            else "failed"
+        return [], status, {"reason": reason, "source_sha256": source_sha,
+                            "unsupported": status == "skipped"}
     except OSError as exc:
         return [], "failed", {"reason": "unreadable: %s" % exc, "source_sha256": source_sha}
 
@@ -661,6 +699,7 @@ def run_extraction(inputs, out_path: Path, checkpoint_path: Path, run_id=None,
         "files_ok": 0,
         "files_partial": 0,
         "files_failed": 0,
+        "files_skipped": 0,
         "files_skipped_unchanged": 0,
         "new_atoms": 0,
         "quarantined": 0,
@@ -704,6 +743,8 @@ def run_extraction(inputs, out_path: Path, checkpoint_path: Path, run_id=None,
             report["files_ok"] += 1
         elif status == "partial":
             report["files_partial"] += 1
+        elif status == "skipped":
+            report["files_skipped"] += 1
         else:
             report["files_failed"] += 1
         state["files"][key] = {
@@ -763,9 +804,11 @@ def main(argv=None) -> int:
             print("error: %s" % exc, file=sys.stderr)
             return 2
         print("EXTRACTION COMPLETE  run_id=%s" % report["run_id"])
-        print("files: %d total, %d ok, %d partial, %d failed, %d skipped-unchanged"
-              % (report["files_total"], report["files_ok"], report["files_partial"],
-                 report["files_failed"], report["files_skipped_unchanged"]))
+        print("files: %d total, %d ok, %d partial, %d failed, "
+              "%d skipped (unsupported), %d skipped-unchanged"
+              % (report["files_total"], report["files_ok"],
+                 report["files_partial"], report["files_failed"],
+                 report["files_skipped"], report["files_skipped_unchanged"]))
         print("new atoms: %d  quarantined: %d (see %s)"
               % (report["new_atoms"], report["quarantined"],
                  report["quarantine_path"]))

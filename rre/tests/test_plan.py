@@ -51,11 +51,31 @@ class TestReferenceData(unittest.TestCase):
 
     def test_unnamed_files_are_flagged_not_guessed(self):
         by_id = {f["id"]: f for f in FILES_46}
-        for fid in ("08", "09", "25", "28"):
+        for fid in ("08", "09", "25", "28", "13"):
             self.assertIsNone(by_id[fid]["title"])
             self.assertIsNotNone(by_id[fid]["note"])
-        for n in range(1, 9):
-            self.assertIsNone(by_id["WP-%d" % n]["title"])
+
+    def test_white_paper_titles_come_from_rre_pdf(self):
+        """RRE.pdf is the NotebookLM master prompt and names all eight.
+
+        An earlier revision left these None and claimed the corpus was
+        silent. Pinning the titles here means the module cannot drift
+        back to that (AUDIT_REPORT_2026-12-06.md §6 correction 1).
+        """
+        by_id = {f["id"]: f for f in FILES_46}
+        expected = {
+            "WP-1": "Self-Validation",
+            "WP-2": "Provenance",
+            "WP-3": "Mathematics",
+            "WP-4": "Data Integration",
+            "WP-5": "Future Technology Scanner",
+            "WP-6": "Social Media Integration",
+            "WP-7": "Universal Variable Discovery",
+            "WP-8": "Phase Execution",
+        }
+        for fid, title in expected.items():
+            self.assertEqual(by_id[fid]["title"], title, fid)
+            self.assertIsNone(by_id[fid]["note"], fid)
 
 
 class TestVectorSpecParsing(unittest.TestCase):

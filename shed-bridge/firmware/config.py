@@ -60,8 +60,17 @@ LORA_TX_POWER_DBM = 17   # Heltec board maximum is 22 dBm; 17 is a
 # and paste the 16 bytes here. NEVER reuse the WiFi password, and
 # NEVER use the key from any corpus file (see the E-12/E-13 note above).
 # Both bridge nodes (house + shed) must use the SAME key.
-# Set to None to run unencrypted (testing only — not recommended).
-LORA_KEY = None  # <-- replace with 16 bytes, e.g. b"\x01\x02..." (16)
+#
+# None is NO LONGER a "run unencrypted" switch. main.py refuses to boot
+# when LORA_KEY is None unless ALLOW_PLAINTEXT below is explicitly True,
+# so a node flashed from this file fails loudly instead of coming up
+# with a readable radio link.
+LORA_KEY = None  # <-- replace with 16 bytes, e.g. b"\x01\x02...%" (16)
+
+# Explicit opt-in to an UNENCRYPTED LoRa link. Only for bench work with
+# no radio key available (e.g. wiring tests on the bench). Leave False
+# on anything that transmits: at SF7 this link reaches ~1-5 km.
+ALLOW_PLAINTEXT = False
 
 # Node ids (framing.py): house = 0x00, shed = 0x01.
 NODE_ID = 0x01       # this board is the SHED node; set 0x00 on the house node

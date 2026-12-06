@@ -18,6 +18,11 @@ Usage:
   The bridge queues it for LoRa transmit with ACK + retry.
 * No credentials are read or stored here. The host never sees the
   LoRa key — encryption is end-to-end between the two bridge nodes.
+* Only datagrams from the configured bridge address are accepted and
+  logged. The endpoint is UDP on 0.0.0.0, so before this filter any
+  host on the LAN could inject records that later read as device
+  telemetry (audit finding 1.2, AUDIT_REPORT_2026-12-06.md). Packets
+  from other sources are counted and dropped, never logged as data.
 
 This is a plain UDP endpoint, not a command relay: it does not open
 any HTTP port and does not execute anything it receives (contrast the
@@ -45,15 +50,31 @@ def log_record(log_path, record):
     print(line, flush=True)
 
 
-def serve(listen_port, bridge_addr, log_path, run_seconds=None):
+def _source_allowed(addr, bridge_addr, allow_any):
+    """Only the bridge may write into this log.
+
+    ``bridge_addr`` is the address --send already targets, so the
+    filter needs no new configuration. ``allow_any`` exists for bench
+    testing over loopback and is never the default.
+    """
+    if allow_any:
+        return True
+    return (addr[0], addr[1]) == (bridge_addr[0], bridge_addr[1])
+
+
+def serve(listen_port, bridge_addr, log_path, run_seconds=None,
+          allow_any_source=False):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("0.0.0.0", listen_port))
     sock.settimeout(0.5)
-    print("bridge_host listening on UDP %d (bridge at %s:%d, log %s)"
+    print("bridge_host listening on UDP %d (bridge at %s:%d, log %s%s)"
           % (listen_port, bridge_addr[0], bridge_addr[1],
-             log_path or "stdout"), flush=True)
+             log_path or "stdout",
+             ", ANY SOURCE" if allow_any_source else ", bridge-only"),
+          flush=True)
     start = time.time()
     received = 0
+    rejected = 0
     try:
         while True:
             if run_seconds is not None and time.time() - start > run_seconds:
@@ -61,6 +82,13 @@ def serve(listen_port, bridge_addr, log_path, run_seconds=None):
             try:
                 data, addr = sock.recvfrom(2048)
             except socket.timeout:
+                continue
+            if not _source_allowed(addr, bridge_addr, allow_any_source):
+                rejected += 1
+                if rejected == 1 or rejected % 100 == 0:
+                    print("dropped %d datagram(s) not from the bridge; "
+                          "last was %s:%d" % (rejected, addr[0], addr[1]),
+                          file=sys.stderr, flush=True)
                 continue
             received += 1
             try:
@@ -119,11 +147,16 @@ def main(argv=None):
                         help="stop after N seconds (testing)")
     parser.add_argument("--send", default=None,
                         help="send one JSON command to the bridge and exit")
+    parser.add_argument("--allow-any-source", action="store_true",
+                        help="accept datagrams from any address (bench "
+                             "testing only; the default logs only the "
+                             "configured bridge)")
     args = parser.parse_args(argv)
     if args.send is not None:
         return send_one((args.bridge_ip, args.bridge_port), args.send)
     received = serve(args.port, (args.bridge_ip, args.bridge_port),
-                     args.log, run_seconds=args.run_seconds)
+                     args.log, run_seconds=args.run_seconds,
+                     allow_any_source=args.allow_any_source)
     print("received %d packets" % received)
     return 0
 

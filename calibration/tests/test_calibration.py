@@ -351,6 +351,41 @@ class TestSentinel(CalibrationTestBase):
             self.assertEqual(real["decision"], mine["decision"])
             self.assertEqual(real["score"], mine["score"])
 
+    def test_mirror_agrees_on_every_gate_individually(self):
+        """One candidate per hard gate, both scorers, same verdict.
+
+        The random grid above mostly exercises the score band; a gate
+        added to xovei_scoring and forgotten in the mirror could pass
+        it and still diverge in production. This pins each gate by
+        name (audit finding 2.3).
+        """
+        weights = dict(xs.PROFILES["balanced"])
+        thresholds = {"route": xs.THRESHOLD_ROUTE, "review": xs.THRESHOLD_REVIEW}
+        base = dict(name="g", capability_match=0.9, performance=0.9,
+                    risk=0.1, health=1.0, availability=None,
+                    track_record=None, available=True, policy_allowed=True,
+                    dependencies_ready=True, margin=None)
+        cases = {
+            "risk-above-quarantine": dict(risk=xs.RISK_QUARANTINE + 0.01),
+            "risk-at-quarantine": dict(risk=xs.RISK_QUARANTINE),
+            "unavailable": dict(available=False),
+            "policy-blocked": dict(policy_allowed=False),
+            "deps-not-ready": dict(dependencies_ready=False),
+            "negative-margin": dict(margin=-0.01),
+            "zero-margin": dict(margin=0.0),
+            "risk-out-of-range": dict(risk=1.5),
+        }
+        for label, override in cases.items():
+            payload = dict(base)
+            payload.update(override)
+            cand = xs.RouteCandidate(**payload)
+            real = xs.score(cand, "balanced")
+            mine = sentinel_mod.score_with_weights(payload, weights, thresholds)
+            self.assertEqual(real["decision"], mine["decision"],
+                             "mirror diverges on gate %r" % label)
+            self.assertEqual(real["score"], mine["score"],
+                             "mirror score diverges on gate %r" % label)
+
     def test_wild_weights_fail_the_gate(self):
         data, _sha = sentinel_mod.load_golden()
         wild = {"capability_match": 0.05, "performance": 0.85,
