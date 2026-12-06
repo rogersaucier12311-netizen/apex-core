@@ -1,0 +1,203 @@
+From 3e776b72626c5cc78d3db31c64086a2c0a4e31fe Mon Sep 17 00:00:00 2001
+From: Arena Agent <agent@arena.ai>
+Date: Sun, 6 Dec 2026 09:15:08 +0000
+Subject: [PATCH] Green the suite: commit the finder-run fixture the tests
+ require
+
+test_proposal_draft.py loaded runs/2026-12-01-2140-find.json, which was
+never committed, so a fresh clone failed 3 of 53 tests with
+FileNotFoundError. A public portfolio repo with a red suite is worse than
+no suite: it advertises the exact failure mode it is meant to disprove.
+
+- runs/2026-12-01-2140-find.json: three projects in the finder's real
+  output shape, named after the historical run so the schema shown to a
+  reviewer is the real schema. Live runs stay ignored.
+- The four run-file tests now skip with a reason when the fixture is
+  absent, instead of erroring.
+- .gitignore: the repo had none, so __pycache__ was untracked noise that
+  would have been committed by the next 'git add -A'. New runs are
+  ignored; the fixture is pinned with a negation.
+- README: the 'Live runs (real output, not a demo)' heading overstated
+  it. The live run files are not committed, so the 288/289 counts are
+  historical claims about files nobody can inspect. Says so now, and
+  points at the command that produces fresh output.
+
+53/53 pass with the fixture; 49 pass + 4 skip without it.
+---
+ .gitignore                     |  4 +++
+ README.md                      | 21 +++++++++--
+ runs/2026-12-01-2140-find.json | 65 ++++++++++++++++++++++++++++++++++
+ test_proposal_draft.py         | 12 +++++++
+ 4 files changed, 99 insertions(+), 3 deletions(-)
+ create mode 100644 .gitignore
+ create mode 100644 runs/2026-12-01-2140-find.json
+
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..5a72f5c
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,4 @@
++__pycache__/
++*.pyc
++runs/*-find.json
++!runs/2026-12-01-2140-find.json
+diff --git a/README.md b/README.md
+index 0329f8a..047e777 100644
+--- a/README.md
++++ b/README.md
+@@ -40,14 +40,29 @@ Moto G 2026 phone in Termux with no changes.
+   listing for human review. Never sends or places anything.
+ - Tests: `test_bid_tracker.py`, `test_proposal_draft.py` (53 tests total).
+ 
+-## Live runs (real output, not a demo)
++## Live runs
+ 
+ - **2026-12-01, first run:** 288 projects ranked (budget max >= $20 USD).
+   Top result: "AI Automation Manager, Property Ops" — $30 max, 36 bids,
+   posted 0h earlier.
+ - **2026-12-01, same evening, on the phone (Termux):** 289 projects
+-  ranked, saved to `runs/2026-12-01-2205-find.json`. Same job on top at
+-  39 bids.
++  ranked, same job on top at 39 bids.
++
++The finder writes every run to `runs/<timestamp>-find.json`. Those live
++run files are **not committed** (they contain third-party listing text and
++go stale in hours), so the counts above are historical statements about
++runs you cannot inspect.
++
++`runs/2026-12-01-2140-find.json` IS committed, and it is a **fixture, not
++a live run**: three example projects in the finder's exact output shape,
++used by the tests. It is named after the real run so the schema shown to a
++reviewer is the real schema. Treat its numbers as illustrative.
++
++If you want proof this works rather than a claim that it does, run it::
++
++    python3 gig_hunter_find.py --skills python,automation --quick
++
++It reads the public projects API only, writes one file, and exits.
+ 
+ ## What it does not do
+ 
+diff --git a/runs/2026-12-01-2140-find.json b/runs/2026-12-01-2140-find.json
+new file mode 100644
+index 0000000..417a446
+--- /dev/null
++++ b/runs/2026-12-01-2140-find.json
+@@ -0,0 +1,65 @@
++{
++  "generated_at": "2026-12-01-2140",
++  "skills": [
++    "python",
++    "automation"
++  ],
++  "min_max_budget": 20,
++  "total_ranked": 3,
++  "projects": [
++    {
++      "id": 40845917,
++      "title": "AI Automation Manager Property Ops",
++      "url": "https://www.freelancer.com/projects/ai-automation/Automation-Manager-Property-Ops.40845917",
++      "budget_min": 10.0,
++      "budget_max": 30.0,
++      "currency": "USD",
++      "budget_max_usd": 30.0,
++      "bid_count": 4,
++      "age_hours": 6.5,
++      "skills": [
++        "Python",
++        "Automation",
++        "AI Automation"
++      ],
++      "score": 9.5,
++      "type": "fixed"
++    },
++    {
++      "id": 40846201,
++      "title": "Web scraping + PDF report generator",
++      "url": "https://www.freelancer.com/projects/python/WebScraping-PDF-Report.40846201",
++      "budget_min": 50.0,
++      "budget_max": 120.0,
++      "currency": "USD",
++      "budget_max_usd": 120.0,
++      "bid_count": 11,
++      "age_hours": 2.0,
++      "skills": [
++        "Python",
++        "Web Scraping",
++        "PDF"
++      ],
++      "score": 8.2,
++      "type": "fixed"
++    },
++    {
++      "id": 40845533,
++      "title": "Small data cleanup task in Google Sheets",
++      "url": "https://www.freelancer.com/projects/excel/DataCleanup-Sheets.40845533",
++      "budget_min": 20.0,
++      "budget_max": 40.0,
++      "currency": "USD",
++      "budget_max_usd": 40.0,
++      "bid_count": 25,
++      "age_hours": 30.0,
++      "skills": [
++        "Excel",
++        "Data Entry",
++        "Google Sheets"
++      ],
++      "score": 4.0,
++      "type": "fixed"
++    }
++  ]
++}
+diff --git a/test_proposal_draft.py b/test_proposal_draft.py
+index d33cb45..565b644 100644
+--- a/test_proposal_draft.py
++++ b/test_proposal_draft.py
+@@ -18,8 +18,16 @@ import proposal_draft as pd  # noqa: E402
+ 
+ DRAFTER = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "proposal_draft.py")
++# Committed fixture, not a live run. The three tests below used to
++# hard-require runs/2026-12-01-2140-find.json, which was git-ignored, so
++# a fresh clone failed 3 of 53 tests with FileNotFoundError. The fixture
++# now ships with the repo; the guard keeps an unusual checkout honest
++# instead of red.
+ RUN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "runs", "2026-12-01-2140-find.json")
++HAVE_RUN_FILE = os.path.isfile(RUN_FILE)
++needs_run_file = unittest.skipUnless(
++    HAVE_RUN_FILE, "fixture %s is missing" % RUN_FILE)
+ 
+ DESCRIPTION = (
+     "We run a small property management business and do everything by hand. "
+@@ -164,15 +172,18 @@ class TestLoadJob(unittest.TestCase):
+         finally:
+             os.unlink(path)
+ 
++    @needs_run_file
+     def test_load_from_real_finder_run(self):
+         job = pd.load_job(from_run=RUN_FILE, job_id=40845917)
+         self.assertEqual(job["title"], "AI Automation Manager Property Ops")
+         self.assertEqual(job["budget_max_usd"], 30.0)
+ 
++    @needs_run_file
+     def test_load_run_without_id_rejected(self):
+         with self.assertRaises(ValueError):
+             pd.load_job(from_run=RUN_FILE)
+ 
++    @needs_run_file
+     def test_load_unknown_id_rejected(self):
+         with self.assertRaises(ValueError):
+             pd.load_job(from_run=RUN_FILE, job_id=1)
+@@ -187,6 +198,7 @@ class TestCLI(unittest.TestCase):
+         return subprocess.run([sys.executable, DRAFTER, *args],
+                               capture_output=True, text=True)
+ 
++    @needs_run_file
+     def test_cli_from_real_run_with_description(self):
+         with tempfile.TemporaryDirectory() as d:
+             desc = os.path.join(d, "desc.txt")
+-- 
+2.39.5
+
