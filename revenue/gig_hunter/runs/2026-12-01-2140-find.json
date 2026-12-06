@@ -1,0 +1,65 @@
+{
+  "generated_at": "2026-12-01-2140",
+  "skills": [
+    "python",
+    "automation"
+  ],
+  "min_max_budget": 20,
+  "total_ranked": 3,
+  "projects": [
+    {
+      "id": 40845917,
+      "title": "AI Automation Manager Property Ops",
+      "url": "https://www.freelancer.com/projects/ai-automation/Automation-Manager-Property-Ops.40845917",
+      "budget_min": 10.0,
+      "budget_max": 30.0,
+      "currency": "USD",
+      "budget_max_usd": 30.0,
+      "bid_count": 4,
+      "age_hours": 6.5,
+      "skills": [
+        "Python",
+        "Automation",
+        "AI Automation"
+      ],
+      "score": 9.5,
+      "type": "fixed"
+    },
+    {
+      "id": 40846201,
+      "title": "Web scraping + PDF report generator",
+      "url": "https://www.freelancer.com/projects/python/WebScraping-PDF-Report.40846201",
+      "budget_min": 50.0,
+      "budget_max": 120.0,
+      "currency": "USD",
+      "budget_max_usd": 120.0,
+      "bid_count": 11,
+      "age_hours": 2.0,
+      "skills": [
+        "Python",
+        "Web Scraping",
+        "PDF"
+      ],
+      "score": 8.2,
+      "type": "fixed"
+    },
+    {
+      "id": 40845533,
+      "title": "Small data cleanup task in Google Sheets",
+      "url": "https://www.freelancer.com/projects/excel/DataCleanup-Sheets.40845533",
+      "budget_min": 20.0,
+      "budget_max": 40.0,
+      "currency": "USD",
+      "budget_max_usd": 40.0,
+      "bid_count": 25,
+      "age_hours": 30.0,
+      "skills": [
+        "Excel",
+        "Data Entry",
+        "Google Sheets"
+      ],
+      "score": 4.0,
+      "type": "fixed"
+    }
+  ]
+}

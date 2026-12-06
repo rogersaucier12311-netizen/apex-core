@@ -89,8 +89,32 @@ presented as finished V1 until it is tested running.
 - **`rre/` — Recursive Research Engine executable (2026-12-02):** RRE v2.0
   methodology as a runnable stdlib tool with CLI. 79/79 tests pass.
 - **`shed-bridge/` — Shed LoRa/WiFi bridge (2026-12-02):** MicroPython
-  firmware + config + runbook + host-side simulation tests. 81/81 tests
-  pass. Needs real hardware to verify.
+  firmware + config + runbook + host-side simulation tests. 94/94 tests
+  pass. Needs real hardware to verify. Since 2026-12-06 the firmware
+  refuses to boot on `LORA_KEY = None` unless `ALLOW_PLAINTEXT = True` is
+  set deliberately, and the host accepts datagrams only from the
+  configured bridge address.
+- **`revenue/gig_hunter/` — Freelance finder (2026-12-06):** promoted
+  from the public `proof-of-work` repo. Finds and ranks Freelancer.com
+  listings, tracks bids in a JSON ledger, fills a proposal template. Never
+  bids, never sends. 65/65 tests pass. The only component here with a
+  path to revenue that does not need a market thesis.
+
+## Documents that constrain the code
+
+- **`SECURITY.md`** — no secrets, ledger integrity, one-scorer rule, the
+  llama.cpp RPC mandate (trusted VLAN, `ufw` default-deny on 50052,
+  `CUDA_VISIBLE_DEVICES` pinning), and what "wipe" is allowed to mean.
+- **`docs/CANONICAL_TOPOLOGY.md`** — the corpus describes four
+  topologies; this says which one touches code (only the Triladderal
+  level registry), which one has real numbers (the CONTINUITY MANIFEST),
+  and which two are retained only for their security content.
+- **`docs/DEVICE_SANITIZATION.md`** — replaces the Ghost Protocol "zero
+  forensic residue" claim, which is retracted there, with a verified
+  erase procedure.
+- **`BUILD_STATE.md`** — current rules and the revenue de-scope ruling
+  (flash loans, 500:1 forex, gift-card arbitrage are out of scope).
+- **`AUDIT_REPORT_2026-12-06.md`** — the findings these documents answer.
 
 Run the core tests:
 
@@ -100,6 +124,25 @@ python3 -m unittest discover -s tests -v
 python3 -m agios.cli --db ./state/continuity.db init
 python3 -m agios.cli --db ./state/continuity.db health
 ```
+
+Run every subproject's suite (16 of them, from the repo root):
+
+```sh
+for d in acls calibration dual-db extractor graph-engine handoff-core \
+         observability one-store resilience router-cascade rre safe-run \
+         shed-bridge simulation triladderal xovei-router; do
+  ( cd "$d" && PYTHONPATH=..:. python3 -m unittest discover -s tests \
+      >/dev/null 2>&1 && echo "PASS $d" || echo "FAIL $d" )
+done
+```
+
+`revenue/gig_hunter` is not in that loop (it uses `-p 'test_*.py'` in
+`tests/`); run it with `cd revenue/gig_hunter && python3 -m unittest
+discover -s tests -p 'test_*.py'`.
+
+Some suites skip tests that need machine-local fixtures (corpus dumps,
+the original 2026-05-21 RSOS package). A skip names the path it wanted;
+it is not a pass and not a failure.
 
 ## Rules for this repo
 
