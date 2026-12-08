@@ -41,19 +41,19 @@ presented as finished V1 until it is tested running.
   just routing decisions. Auto-apply only on ≥30 fresh checked
   outcomes, clear improvement, small bounded steps, no drift alarm,
   golden set passing, and a ledgered revert marker; anything else
-  goes to human REVIEW. 35/35 tests pass. UNCALIBRATED — no real
+  goes to human REVIEW. 118/118 tests pass. UNCALIBRATED — no real
   outcome data yet; scores never grant permission.
 - **`extractor/` — Atomic extractor repair, Step 1 (2026-12-02):**
   content-addressed atom IDs (`atom_` + SHA-256), cross-run checkpoint
   dedup (a second run over the same files emits 0 new atoms — the RC-2
   duplication fix), real pure-stdlib PDF text extraction, and
-  per-file ok/partial/failed reporting. 26/26 tests pass. Proven on
+  per-file ok/partial/failed reporting. 36/36 tests pass. Proven on
   a real run: 7,615 atoms from 37 corpus files, 0 duplicates.
 - **`dual-db/` — Canonical dual-database, Step 2 (2026-12-02):**
   `atomic_library.db` (atoms + sources + FTS5) and `continuity.db`
   (hash-linked append-only ledger), with the read-back blocker solved:
   one `readback(atom_id)` returns atom + source + ledger events +
-  links. 10/10 tests pass. N-04 one-store APPROVED 2026-12-02 (Roger);
+  links. 76/76 tests pass. N-04 one-store APPROVED 2026-12-02 (Roger);
   the migration code is in `one-store/` below.
 - **`graph-engine/` — Graph engine core (2026-12-02):** working
   graph core, explicitly not the full AAGE: deterministic typed edges,
@@ -65,7 +65,7 @@ presented as finished V1 until it is tested running.
   with a verifier (cheapest first, escalate on rejection, max depth 3,
   30 s deadline), BM25 semantic bucketing over 170 exemplars
   (0.7·BM25 + 0.3·keyword), route-for-reliability with a health table.
-  22/22 tests pass.
+  33/33 tests pass.
 - **`simulation/` — Simulation engine v1 (2026-12-02):** branch scoring +
   confidence from the RSE spec, branch model from R-08 PART 15. Hard
   policy: plan candidates only, never execution commands. 42/42 tests
@@ -169,8 +169,8 @@ python3 -m agios.cli --db ./state/continuity.db health
 ```
 
 Test counts as of Dec 8, 2026: handoff-core 8/8, safe-run 10/10,
-xovei-router 30/30, calibration 35/35, extractor 26/26, dual-db
-10/10, graph-engine 24/24, router-cascade 22/22, simulation 42/42,
+xovei-router 30/30, calibration 118/118, extractor 36/36, dual-db
+76/76, graph-engine 24/24, router-cascade 33/33, simulation 42/42,
 resilience 26/26, observability 8/8, one-store 44/44, triladderal
 42/42, acls 35/35, rre 79/79, shed-bridge 81/81.
 
