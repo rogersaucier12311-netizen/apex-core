@@ -1,0 +1,575 @@
+{
+ "assignment_anchor": {
+  "event_id": "6746a6bb-4598-46c2-8855-578f1d74e271",
+  "event_sequence_no": 97,
+  "event_type": "OWNER_IMPLEMENTATION_HANDOFF",
+  "task_id": "e78eb9cb-a875-4d37-8e44-90c0b6cea660"
+ },
+ "checker_review_2026-12-08": {
+  "checker_a": "FAIL first pass (sections 1-2, 8-10); all findings incorporated into PERSISTENT_WORKERS_RESEARCH_2026-12-08.md section 15",
+  "checker_b": "FAIL first pass (sections 3-7, 11-14); all findings incorporated into PERSISTENT_WORKERS_RESEARCH_2026-12-08.md section 15",
+  "pax_final_check": "outstanding"
+ },
+ "continuity_events": [],
+ "events_deferred_reason": "Tasks only, per the AMACG reconciliation verdict: milestone events are NOT-READY until the hash-chain policy (genesis-at-99, OD-1) is approved and the chain-start event exists. No event hashes are computed or backfilled here.",
+ "file": "persistent_workers_payloads_2026-12-08.json",
+ "generated": "2026-12-08",
+ "generated_by": "persistent-workers research coordinator",
+ "hash_rule": "TO_BE_COMPUTED_AT_INSERT (events only; this file contains tasks only, no hashes)",
+ "purpose": "Staged tasks for the persistent-worker mechanism build (PW-LOOP runner, gateway claim/submit ops, backup integration, workspaces, review workers, sandboxes), in AMACG staged-payloads style. Staged only: no live Supabase writes, no GitHub pushes, no production changes.",
+ "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md",
+ "tasks": [
+  {
+   "acceptance_criteria": [
+    "Runner implements the full tick sequence and all seven invariants from PERSISTENT_WORKERS_RESEARCH_2026-12-08.md section 1",
+    "Tests pass against the seeded mirror (no live connection attempted)",
+    "Runner refuses to start without a heartbeat file and lock file in place",
+    "No secrets appear in logs or run records",
+    "Verifies: task discovery uses op 2 (task_discover) read path only; no write op is called"
+   ],
+   "build_level": "module",
+   "depends_on": {
+    "report_section": "section 1",
+    "roadmap_ref": "R-01"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W0",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Build the persistent worker loop as a stdlib-only Python runner (pw_loop.py): tick = heartbeat -> orient -> discover -> best-fit (ABSTAIN = idle) -> claim -> execute deterministic stdlib executors -> report -> propose completion -> run log; one tick at most one task; idempotent ticks; lock file; no secrets in logs. Tests against the AMACG SQLite mirror only; no live Supabase writes.",
+   "parent_task_id": null,
+   "priority": 100,
+   "status": "planned",
+   "task_id": "69a1cad5-d50a-4cfa-8784-dfda1607317b",
+   "title": "PW-01 PW-LOOP v0.1 worker runner + tests (Lenovo, stdlib-only)",
+   "workstream_id": "WORKFORCE"
+  },
+  {
+   "acceptance_criteria": [
+    "Design amendment written, citing worker A section Q1.4 and worker C section 2.2",
+    "Lease TTL recorded as undecided with both proposals and worker C D-9 cited",
+    "Precondition on reconciliation blocker 5 stated explicitly",
+    "No code merged to a live path; design only"
+   ],
+   "build_level": "service",
+   "depends_on": {
+    "report_section": "sections 1-2, 4",
+    "roadmap_ref": "R-01"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W0",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Design the missing gateway claim operation as an amendment to DESIGN_2026-12-08.md: new operation task.claim (op numbering to settle: worker A op 2b vs worker C op 12), one transaction, row lock, status ready -> claimed, metadata.claimed_by / claimed_at / lease_expires_at, task.claimed event + audit row; second claimer gets 409; expiry sweep returns expired claims to ready with task.claim_expired; voluntary release via task.release; heartbeat renews the lease. Lease TTL is UNDECIDED (worker A ~30 min gateway-set vs worker C 24 h owner-settable) and must be recorded as an open design choice, not decided in this task. Single-transaction claim including the audit row requires reconciliation blocker 5 (audit atomicity) to be fixed first; record that precondition in the design.",
+   "parent_task_id": null,
+   "priority": 100,
+   "status": "planned",
+   "task_id": "3e54acdb-1f6a-42b3-b162-d046d1929450",
+   "title": "PW-02 Claim-op design amendment (task.claim + lease/heartbeat/release)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "Op 1 returns workstream list, task list, source list, chain-head counts",
+    "Existing event/checkpoint read behaviour unchanged",
+    "Tests pass against the seeded mirror"
+   ],
+   "build_level": "service",
+   "depends_on": {
+    "report_section": "sections 2, 4"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W0",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Add a bootstrap mode to gateway op 1 so it serves agios_bootstrap and agios_get_state: workstream list, task/source lists, chain-head counts, alongside the existing events + checkpoints read. Follows the W5 bootstrap/ orient brief as the local prototype pattern.",
+   "parent_task_id": null,
+   "priority": 50,
+   "status": "planned",
+   "task_id": "00661fe9-6813-448b-bab6-499cf5ba98e7",
+   "title": "PW-03 Op-1 bootstrap mode (agios_bootstrap / agios_get_state)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "Rollback plan document written, covering gateway deploy, task upload, and event promotion",
+    "Plan states the failed-promotion sequence from PERSISTENT_WORKERS_RESEARCH_2026-12-08.md section 7",
+    "Plan reviewed against the append-only rule (no row UPDATE/DELETE as a rollback step)"
+   ],
+   "build_level": null,
+   "depends_on": {
+    "report_section": "sections 2, 7"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W0",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Write the rollback plan that exists today only as gate item G10 in DESIGN_2026-12-08.md: what is rolled back, in what order, who approves, and how a failed promotion is recorded (promotion_failed event, payload returned unpatched, live rows already inserted left in place and corrected by superseding events, never deleted).",
+   "parent_task_id": null,
+   "priority": 50,
+   "status": "planned",
+   "task_id": "7512cdbf-5716-4ef8-a107-54c7b62d022d",
+   "title": "PW-04 Rollback plan (staging gate G10)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "Tailscale bind implemented as an opt-in flag; loopback-only remains the default",
+    "Non-loopback, non-Tailscale hosts are still refused",
+    "Tests pass, including a test that the default rejects a non-loopback host",
+    "No change to auth (Bearer + scrypt) or to the 60 req/min burst-10 / 1 MiB / 30 s limits"
+   ],
+   "build_level": "service",
+   "depends_on": {
+    "report_section": "sections 1-2"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W0",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Add a Tailscale bind option to amacg/http_adapter.py (currently loopback-only: refuses any host not 127.0.0.1/::1/localhost). Loopback remains the default; Tailscale bind is opt-in and only after the launch-agent decision (OD-3) names which remote agents may connect.",
+   "parent_task_id": null,
+   "priority": 50,
+   "status": "planned",
+   "task_id": "2fda1b65-e682-4e57-b0d3-80f46247c9f5",
+   "title": "PW-05 Tailscale bind for the HTTP adapter (loopback stays default)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "Task Scheduler .xml and schtasks command files staged",
+    "Definitions carry the ONSTART + 5-minute repeat + restart-on-failure settings from section 1",
+    "Files state explicitly that they are staged, not applied",
+    "No scheduled task created on any machine by this task"
+   ],
+   "build_level": null,
+   "depends_on": {
+    "report_section": "section 1"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W0",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Stage Windows Task Scheduler definitions for the PW-LOOP runner as files (.xml export + schtasks commands): ONSTART trigger + repeat every 5 minutes, run whether logged on or not, restart on failure. Files only \u2014 NOT applied to any machine in this task.",
+   "parent_task_id": null,
+   "priority": 50,
+   "status": "planned",
+   "task_id": "83a1ad3b-d716-4bbf-88ed-4af87a17c245",
+   "title": "PW-06 Staged Task Scheduler definitions (files only, NOT applied)",
+   "workstream_id": "WORKFORCE"
+  },
+  {
+   "acceptance_criteria": [
+    "Staged-payloads README table matches the corrected conventions (integer priority, flat string-array criteria, evidence [])",
+    "AGENTS.md root-file list matches the actual tree",
+    "Discrepancy D-1 resolved in writing (never committed vs lost)"
+   ],
+   "build_level": null,
+   "depends_on": {
+    "report_section": "section 1, gaps G-21/G-23"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W0",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Fix two stale docs: the amacg staged-payloads README task-shape table (shows string priorities / integer build_level, contradicting the corrected JSON) and the AMACG AGENTS.md root-file list (lists agios_watcher.py / agios_worker.py / agios_healthcheck.py, which do not exist in the tree). Also resolve discrepancy D-1: determine whether the watcher/worker files were never committed or lost, and record the finding.",
+   "parent_task_id": null,
+   "priority": 25,
+   "status": "planned",
+   "task_id": "49fa7cf8-121f-4d98-8905-0970b3addf3d",
+   "title": "PW-07 Fix stale staged-payloads README + AGENTS.md root-file list",
+   "workstream_id": "WORKFORCE"
+  },
+  {
+   "acceptance_criteria": [
+    "Owner approval record exists before wiring is applied",
+    "Scope checks enforced in the live dispatch path, not only recorded",
+    "Tests pass, including a test that a grant without the required scope is denied",
+    "Verifies: no agent gains a permission it did not already hold"
+   ],
+   "build_level": "service",
+   "depends_on": {
+    "owner_approval_required": true,
+    "report_section": "sections 1-2, 5"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W1",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Wire amacg/gateway/scope_enforcement.py into the dispatch path (service.py / operations.py). The module's own docstring states wiring is 'a separate, owner-approved step' \u2014 this task must NOT be executed until the owner approves it. Per-workstream scope enforcement is the precondition for least-privilege scope (reconciliation blocker 4).",
+   "parent_task_id": null,
+   "priority": 100,
+   "status": "planned",
+   "task_id": "b88db200-34af-4a14-8580-2ceb10efd9d9",
+   "title": "PW-08 Wire scope_enforcement into dispatch (OWNER APPROVAL REQUIRED)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "Owner decisions D1 and D3 answered before the dump is taken",
+    "Full pg_dump of the agios schema taken and stored with sha256 recorded",
+    "Dump head sequence_no recorded alongside the dump",
+    "Verifies: dump restores into a scratch database (restore drill C3)"
+   ],
+   "build_level": null,
+   "depends_on": {
+    "owner_approval_required": true,
+    "report_section": "section 3"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W1",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Take one manual Tier 0 dump of the agios schema now (staging-gate G8): the first backup of the live continuity state. Depends on owner decisions D1 (dump method: gateway dump_agios_schema() vs owner-manual pg_dump) and D3 (credential route) being answered first (worker B section 4, S-2). Owner-run or owner-approved; not a no-approval staged step. Record the dump location, head sequence_no, and sha256 in the run record.",
+   "parent_task_id": null,
+   "priority": 100,
+   "status": "planned",
+   "task_id": "0a110a44-cc87-4561-b213-7e4935c422dc",
+   "title": "PW-09 Manual Tier 0 Supabase dump (OWNER DECISIONS D1 + D3 FIRST)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "OD-1 (genesis-at-99) approved by the owner before any work on this task",
+    "Chain-start event definition written with the exact construction from AMACG_RECONCILIATION_2026-12-08.md section 3",
+    "Definition states events 1-98 keep NULL hashes and gaps 20/34/64 stand as historical facts",
+    "No event row is inserted by this task"
+   ],
+   "build_level": null,
+   "depends_on": {
+    "blocked_by_decision": "OD-1 genesis-at-99",
+    "owner_approval_required": true,
+    "report_section": "sections 2-3"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W1",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "After (and only after) the owner approves the genesis-at-99 hash-chain policy (OD-1), create the chain-start event at sequence_no 99: previous_event_hash = literal 'GENESIS-99', event_hash = SHA-256 over the existing amacg.canonical envelope, with the approval reference, the unhashed-history statement, and the sequence gaps (20, 34, 64) recorded in the payload. Events 1-98 keep NULL hashes forever; no backfill. Task only in this payload file \u2014 the event itself is NOT staged here and must not be inserted until OD-1 is approved.",
+   "parent_task_id": null,
+   "priority": 100,
+   "status": "planned",
+   "task_id": "4ce3bddc-ba99-4dd2-8632-5059bcaf62d3",
+   "title": "PW-10 Chain-start event at seq 99 (AFTER OD-1 APPROVAL ONLY)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "Read-only verification completed against live: event 97 and task e78eb9cb read back",
+    "Live task status/priority/execution_lane/build_level vocabulary recorded (fills gap G-12)",
+    "Live chain head recorded; every mirror-proven behaviour re-verified or flagged as differing",
+    "No live write performed"
+   ],
+   "build_level": null,
+   "depends_on": {
+    "owner_approval_required": true,
+    "report_section": "sections 2, 4"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W2",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "First keyed gateway connection to live Supabase (service_role key route per OD-2): read-only verification against live state \u2014 event 97, task e78eb9cb, task titles/vocabulary, chain head \u2014 re-verifying every gateway behaviour previously proven only against the seeded mirror. Staging gate G1-G10 runs here. No live write in this task.",
+   "parent_task_id": null,
+   "priority": 100,
+   "status": "planned",
+   "task_id": "768c1db7-67fa-4998-90a7-a8503b940ee2",
+   "title": "PW-11 First keyed connection, read-only verification against live",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "Runner drains the outbox in sequence_no order; a gap blocks draining past it",
+    "Head-record JSONL, daily dumps, manifest, and chain receipt events implemented",
+    "backup_check implements C1/C2/C3 with the stated verdict vocabulary; a backup that never passed C3 reports UNVERIFIED, never CURRENT",
+    "Failure handling implemented per section 3 (Dropbox skip, Lenovo queue, disk-full refuse, quarantine, idempotent re-run)",
+    "Tests pass against the mirror; no live writes in this task"
+   ],
+   "build_level": "module",
+   "depends_on": {
+    "report_section": "section 3"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W2",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Build amacg/backup_runner.py (stdlib-only): drains the amacg.backup_outbox table in sequence_no order, appends each event to a local head-record JSONL, takes a full pg_dump of the agios schema at least daily and before every write batch, snapshots one-store/run DBs with SQLite's backup API (never plain cp), writes a manifest naming every file by SHA-256, and records gateway.backup_completed / gateway.backup_failed events in the chain. Plus the backup_check command (C1 manifest integrity, C2 freshness vs live head, C3 restore drill; verdicts CURRENT / BEHIND-by-N / STALE-DUMP / UNVERIFIED / FAIL). Depends on the outbox table (amacg DDL, OD-2) and on owner decisions D1/D2/D3/D5/D6/D7/D8 (OD-16-OD-22).",
+   "parent_task_id": null,
+   "priority": 50,
+   "status": "planned",
+   "task_id": "3ad7eecb-2f38-409b-9037-db05b0e8cd39",
+   "title": "PW-12 Backup runner v0.1 + backup_check",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "Directory layout created as specified in section 5",
+    "wf_* tables created with the specified columns and constraints",
+    "Clearance model implemented with default deny and the five clearances",
+    "Join/leave mechanics implemented with audit + staged events",
+    "Boundary crossings limited to the three specified handoff-record forms",
+    "Depends on owner decisions OD-10 (root + membership delegation) and OD-11 (sensitive-flag rule)"
+   ],
+   "build_level": "system",
+   "depends_on": {
+    "report_section": "section 5"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W3",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Build the two-workspace layout under one local root (e.g. ~/workspace/workforce/): lab/teams/<team-id>/ (nested sub-teams, solo areas as teams-of-one, shared read-only inputs, coordinator-only inbox) and review/cases/<deliverable-id>/, review/findings/, review/sub/ (restricted, needs review.restricted clearance). Four new tables in registry/workforce.db (wf_teams, wf_memberships, wf_clearances, wf_movements). Clearances: lab.enter, lab.team.<team-id>, review.enter, review.restricted, review.move (read-only). Default deny, no inheritance, owner-only grants (except lab.team.* under a standing owner approval per D-01), sticky retained revocation, short expiry on write access. Join/leave recorded with audit entries and staged continuity events (workforce.member_joined / workforce.member_left). Only handoff records cross the boundary.",
+   "parent_task_id": null,
+   "priority": 50,
+   "status": "planned",
+   "task_id": "9fa462e0-d1f3-450c-93fe-102326d5eb4b",
+   "title": "PW-13 Workspaces: lab + review workspaces, wf_* tables, clearance model",
+   "workstream_id": "WORKFORCE"
+  },
+  {
+   "acceptance_criteria": [
+    "C1-C6 implemented as specified in section 6",
+    "Reviewer generation follows the four recorded steps; skipping any leaves the reviewer ineligible",
+    "No-silent-fix rule enforced structurally (no lab write permission, read-only snapshot, report schema has no field for corrected content)",
+    "Track record + circuit breaker implemented; repeated overturned verdicts open the circuit",
+    "Depends on owner decisions OD-13 (minima) and OD-29 (reviewer pool)"
+   ],
+   "build_level": "module",
+   "depends_on": {
+    "report_section": "section 6"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W3",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Build the six review-worker capabilities as specified in section 6: C1 verification (re-run claimed tests, read back claimed numbers), C2 provenance checking (sha256 recompute, claim-vs-source verification, process conformance), C3 isolated test execution (fresh scratch + fresh mirror), C4 structured failure reporting (per-criterion verdicts, failing evidence attached, unchecked items declared), C5 independence enforcement (snapshot-only inputs, read-only review.move, separation of duties, ABSTAIN when no qualified reviewer exists), C6 track record with circuit breaker modelled on the assets registry. Reviewer generation = register as asset (standby) + declare capability profile + owner grants clearance + activate. Capability minima (0.5/0.7) are uncalibrated starting values (OD-13); recalibrate after the first review batch.",
+   "parent_task_id": null,
+   "priority": 50,
+   "status": "planned",
+   "task_id": "9e63371a-c491-4315-b830-56f910448920",
+   "title": "PW-14 Review capabilities C1-C6 + reviewer registry and track record",
+   "workstream_id": "WORKFORCE"
+  },
+  {
+   "acceptance_criteria": [
+    "Sandbox (a) implemented with the specified isolation, caps, and run log",
+    "Sandbox (b) implemented with the six specified checks",
+    "Four-gate promotion path implemented in order; a failed dry run blocks promotion outright",
+    "Failed promotion records promotion_failed and returns the payload unpatched",
+    "T1 limits documented in the run record; T2/T3 recorded as future options only"
+   ],
+   "build_level": "system",
+   "depends_on": {
+    "report_section": "section 7"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W3",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Build (a) the shared T1 sandbox facility for both workspaces: fresh scratch dir with only its inputs, fresh mirror DB, scrubbed environment (no credentials, no network by design), 300 s timeout, 1 MiB output cap, append-only JSONL run log; and (b) the continuity sandbox: fresh mirror with a current-state seed option, staged payload as input, dry-run executor reusing the gateway's validation and backend-swap code path, checking schema/FK conformance, reference resolution, hash computability under the candidate construction, append-only conformance, duplicates, and corrected payload conventions. Promotion gated in order: dry-run pass, triple-check pass, exact-plan owner approval naming the payload hash, and (for event payloads) genesis-at-99 approval; failed promotion stops immediately, records promotion_failed, returns the payload unpatched. T1 limits stated: protects against mistakes, not hostile code (OD-12).",
+   "parent_task_id": null,
+   "priority": 50,
+   "status": "planned",
+   "task_id": "d7f4089b-a5fd-4b5d-89a3-944c96ceb708",
+   "title": "PW-15 Sandbox facility T1 + continuity sandbox dry-run executor + promotion gates",
+   "workstream_id": "WORKFORCE"
+  },
+  {
+   "acceptance_criteria": [
+    "MCP adapter implemented over service.dispatch with stdio transport",
+    "All 10 existing operations reachable through the adapter with the same permission-first routing",
+    "Streamable HTTP / Edge Functions NOT built in this task (gated by OD-8)",
+    "Tests pass against the mirror"
+   ],
+   "build_level": "service",
+   "depends_on": {
+    "owner_approval_required": false,
+    "report_section": "sections 1-2"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W4",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Build the MCP adapter over the existing service.dispatch layer (stdio transport first for local hosts). Streamable HTTP / Edge Functions only after Auth + Edge approval + Muse-client MCP compatibility validation (OD-8). MCP is a tool-surface protocol, not persistence; the adapter exposes the gateway's existing operations, it does not replace them.",
+   "parent_task_id": null,
+   "priority": 25,
+   "status": "planned",
+   "task_id": "3586ecb9-0562-4e35-a846-949e1203dc27",
+   "title": "PW-16 MCP adapter on service.dispatch (stdio first)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "job_status view implemented with task-by-ID and event-by-task filters",
+    "View returns task row, latest events, claim info, artifacts, open proposals",
+    "Tests pass against the mirror"
+   ],
+   "build_level": "service",
+   "depends_on": {
+    "report_section": "section 4"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W4",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Add a job_status view to the gateway: task row + latest events + claim info + artifacts + open proposals for one task, via a task_id filter on op 2 and op 1. Lets a submitting asset learn a job's state by reading the task row and replaying that task's events.",
+   "parent_task_id": null,
+   "priority": 25,
+   "status": "planned",
+   "task_id": "d2fe5f15-3f45-49fa-92be-2a98138216c0",
+   "title": "PW-17 job_status view (task-by-ID + event-by-task filters)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "OD-24 approved before any work on this task",
+    "task.submit implemented with the specified transaction and idempotency behaviour",
+    "submitted status added; submitted -> ready route follows OD-6",
+    "Tests pass against the mirror"
+   ],
+   "build_level": "service",
+   "depends_on": {
+    "blocked_by_decision": "OD-24 scope addition",
+    "owner_approval_required": true,
+    "report_section": "section 4"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W4",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Add the missing submit operation (op 11, task.submit) and the submitted task status, as an amendment to event 97's 11 capabilities \u2014 only after the owner approves the scope addition (OD-24 / worker C D-2). One transaction: tasks row + task.submitted event + audit row; idempotency key replay returns the original task_id. Submission needs no owner approval; submitted -> ready follows the route Roger picks (OD-6).",
+   "parent_task_id": null,
+   "priority": 25,
+   "status": "planned",
+   "task_id": "4dc29c8c-7b9c-431f-a300-6e49bc0b2c54",
+   "title": "PW-18 task.submit op 11 + submitted status (AFTER OD-24 APPROVAL)",
+   "workstream_id": "CONTINUITY"
+  },
+  {
+   "acceptance_criteria": [
+    "Handler adapters implemented from cascade candidates to real Ollama calls",
+    "Cost values measured, not assumed",
+    "Eval harness runs local vs external baselines on real tasks and records results",
+    "No calibration update applied before 30 checked outcomes per component"
+   ],
+   "build_level": "module",
+   "depends_on": {
+    "owner_approval_required": false,
+    "report_section": "section 1"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W5",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Build Ollama handler adapters from the router-cascade candidates to real local-model calls, with measured cost values and an eval harness comparing local-model output against external baselines on Roger's real tasks. No fitted calibration update before >=30 checked outcomes per component. Model choice and quality bar are owner decisions (OD-15).",
+   "parent_task_id": null,
+   "priority": 25,
+   "status": "planned",
+   "task_id": "9bd6930d-f480-41f1-b552-549dff440301",
+   "title": "PW-19 Ollama handler adapters + eval harness (Phase 5)",
+   "workstream_id": "AGIOS_CORE"
+  },
+  {
+   "acceptance_criteria": [
+    "Branch-aware supersede rules written, covering the two roots and the fork",
+    "Canonical-head rule stated (v1.7 recommended per OD-4, or the owner's pick)",
+    "No new checkpoint created by this task"
+   ],
+   "build_level": null,
+   "depends_on": {
+    "report_section": "sections 2, 12 (G-11)"
+   },
+   "evidence": [],
+   "execution_lane": "parallel",
+   "metadata": {
+    "generated": "2026-12-08",
+    "generated_by": "persistent-workers research coordinator",
+    "research_phase": "W3",
+    "source_document": "PERSISTENT_WORKERS_RESEARCH_2026-12-08.md"
+   },
+   "objective": "Amend the gateway/checkpoint design for the live supersede graph: two roots (v1.1 NULL supersedes) plus a fork (two later TODE checkpoints pointing at the same v1.0 TODE target). The design's checkpoint-linearity assumption is false live; the amendment must define how a new checkpoint picks its supersedes target and how the canonical head (v1.7 recommended, OD-4) is recorded. No new checkpoint is created by this task.",
+   "parent_task_id": null,
+   "priority": 25,
+   "status": "planned",
+   "task_id": "9f406549-7dff-4e5a-934a-d8f3421f1b9b",
+   "title": "PW-20 Branch-aware checkpoint amendment (supersede fork)",
+   "workstream_id": "CONTINUITY"
+  }
+ ]
+}

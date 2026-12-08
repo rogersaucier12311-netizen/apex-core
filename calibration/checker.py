@@ -209,7 +209,151 @@ def judge_health(source_id, kind, payload):
                     % (correct, total))
         return ("fail", "benchmark %d/%d correct"
                 % (correct, total))
+    if source_id == "safe_run_check":
+        return _judge_safe_run(payload)
     return ("unknown", "no health rule for source %r" % source_id)
+
+
+# --- safe_run_check ---------------------------------------------------
+# Payload shape: one safe_run_log.py record (safe-run/engines/intake/
+# safe_run_log.py), recorded as one evidence item via
+# store.record_evidence(source_id="safe_run_check", kind=<event>).
+# Common fields: "event" ("guard_refusal" | "stale_lock_removed" |
+# "detector_report"), "stage" (stage name; detector reports use
+# "source_change_detector"), "report_id" ("rep_<uuid hex>"),
+# "reason_code", "reason", "created_at", "detail". Stage runs also
+# carry "stage_status" ("success" | "fail") and optionally
+# "duration_s". Detector reports also carry the five count fields
+# "added_count", "changed_count", "deleted_count", "skipped_count",
+# "unchanged_count" (ints) and "recommendation" ("FAST_REFRESH_ONLY"
+# | "FULL_STAGE_1_REQUIRED").
+#
+# Known (explained) reason codes: guard refusals "lock_held" and
+# "active_process" (safe_run_log.REFUSAL_REASON_CODES); a stale-lock
+# removal is explained by "stale_lock_removed".
+#
+# Missing fields mean the item cannot be judged (unknown), never a
+# fail — the same discipline as the other branches. A missing field
+# only forces unknown for the sub-check that needs it; an
+# independent, complete sub-check can still fail (e.g. a detector
+# report whose counts show a deleted spike fails even if its
+# recommendation field is absent — the spike does not need the
+# recommendation to be judged).
+#
+# Monitoring-only: this verdict informs gates via REVIEW, never an
+# auto-applied parameter change (registry may_change: ["gates"]).
+# Known gap (registry): refusals are NOT currently logged by the
+# guard, so refusal counts in this source are under-counted until
+# the guard logs them — this judge can only judge what is recorded.
+
+_SAFE_RUN_REFUSAL_CODES = ("lock_held", "active_process")
+_SAFE_RUN_STALE_LOCK_CODE = "stale_lock_removed"
+_SAFE_RUN_RECOMMENDATIONS = ("FAST_REFRESH_ONLY",
+                             "FULL_STAGE_1_REQUIRED")
+_SAFE_RUN_DETECTOR_COUNTS = ("added_count", "changed_count",
+                             "deleted_count", "skipped_count",
+                             "unchanged_count")
+# Deleted-spike threshold: matches the c709_recurrence alert in
+# components.monitoring_alerts (safe-run).
+_SAFE_RUN_DELETED_SPIKE = 10
+
+
+def _judge_safe_run(payload):
+    """Judge one safe_run_check item. Returns (verdict, reason)."""
+    if not payload.get("stage") or not payload.get("report_id"):
+        return ("unknown", "safe-run payload names no stage or "
+                "report id")
+    fails = []
+    unknowns = []
+    event = payload.get("event")
+    # --- stage run --------------------------------------------------
+    stage_status = payload.get("stage_status")
+    if stage_status is not None:
+        if stage_status == "fail":
+            fails.append("guarded stage run failed")
+        elif stage_status != "success":
+            unknowns.append("stage status %r is not success/fail"
+                            % stage_status)
+    # --- guard refusal ----------------------------------------------
+    if event == "guard_refusal":
+        code = payload.get("reason_code")
+        if not code:
+            unknowns.append("refusal records no reason")
+        elif code in _SAFE_RUN_REFUSAL_CODES:
+            pass  # explained refusal: the guard worked as designed
+        else:
+            fails.append("refusal with unexplained reason %r" % code)
+    # --- stale-lock removal ------------------------------------------
+    if event == "stale_lock_removed":
+        code = payload.get("reason_code")
+        if not code:
+            unknowns.append("stale-lock removal records no reason")
+        elif code == _SAFE_RUN_STALE_LOCK_CODE:
+            pass  # explained remediation: the lock was stale
+        else:
+            fails.append("lock removed for unexpected reason %r"
+                         % code)
+    # --- detector report ---------------------------------------------
+    if event == "detector_report" \
+            or any(f in payload for f in _SAFE_RUN_DETECTOR_COUNTS) \
+            or "recommendation" in payload:
+        counts = {}
+        missing = []
+        for field in _SAFE_RUN_DETECTOR_COUNTS:
+            value = payload.get(field)
+            if isinstance(value, bool) or not isinstance(value, int):
+                missing.append(field)
+            else:
+                counts[field] = value
+        if missing:
+            unknowns.append("detector report missing count fields: "
+                            + ", ".join(missing))
+        recommendation = payload.get("recommendation")
+        if recommendation is None:
+            unknowns.append("detector report names no recommendation")
+        elif recommendation not in _SAFE_RUN_RECOMMENDATIONS:
+            unknowns.append("unrecognised recommendation %r"
+                            % recommendation)
+        if not missing and recommendation in _SAFE_RUN_RECOMMENDATIONS:
+            added = counts["added_count"]
+            changed = counts["changed_count"]
+            deleted = counts["deleted_count"]
+            skipped = counts["skipped_count"]
+            unchanged = counts["unchanged_count"]
+            if recommendation == "FAST_REFRESH_ONLY" \
+                    and (changed > 0 or deleted > 0):
+                fails.append("fast refresh recommended while %d "
+                             "changed / %d deleted"
+                             % (changed, deleted))
+            if recommendation == "FULL_STAGE_1_REQUIRED" \
+                    and added == 0 and changed == 0 \
+                    and deleted == 0 and skipped == 0:
+                fails.append("full stage 1 demanded with no changes "
+                             "(%d unchanged)" % unchanged)
+            if skipped > 0 and deleted == 0 \
+                    and recommendation == "FULL_STAGE_1_REQUIRED":
+                fails.append("skipped-only run demanded a full "
+                             "stage 1 (C-709 signature)")
+            if deleted >= _SAFE_RUN_DELETED_SPIKE:
+                fails.append("deleted spike: %d deletions in one run"
+                             % deleted)
+    if fails:
+        return ("fail", "; ".join(fails))
+    if unknowns:
+        return ("unknown", "; ".join(unknowns))
+    if event not in ("guard_refusal", "stale_lock_removed",
+                     "detector_report") and stage_status is None:
+        return ("unknown", "safe-run payload carries no judgeable "
+                "event or stage status")
+    if event == "guard_refusal":
+        return ("pass", "refusal explained: %s"
+                % payload.get("reason_code"))
+    if event == "stale_lock_removed":
+        return ("pass", "stale lock removed as designed")
+    if event == "detector_report":
+        return ("pass", "detector counts agree with recommendation "
+                "%s" % payload.get("recommendation"))
+    return ("pass", "stage run succeeded with no anomalies")
 
 
 # --- disqualification -------------------------------------------------
@@ -271,6 +415,21 @@ def disqualified_reason(source_id, row, payload,
         if payload.get("label_definition") \
                 and payload["label_definition"] != "build-map-buckets":
             return "benchmark label definition differs from the scorer's"
+        return None
+    if source_id == "safe_run_check":
+        # Registry disqualify_if: "The run has no stage name /
+        # report id, or the detector report is missing its count
+        # fields." Mirrors safe_run_log.is_valid_record (both stage
+        # and report id required; detector reports carry all five
+        # count fields).
+        if not payload.get("stage") or not payload.get("report_id"):
+            return "safe-run run has no stage name or report id"
+        if payload.get("event") == "detector_report":
+            missing = [f for f in _SAFE_RUN_DETECTOR_COUNTS
+                       if payload.get(f) is None]
+            if missing:
+                return ("detector report is missing its count fields "
+                        "(%s)" % ", ".join(missing))
         return None
     return None
 

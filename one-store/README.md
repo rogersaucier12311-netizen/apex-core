@@ -19,12 +19,14 @@ files) become real schema foreign keys here.
 
 | File | What it is |
 |---|---|
-| `one_store.py` | The whole module: schema, ingest, ledger, readback, verify, search, links, backup, migration from the pair, migration framework, CLI |
+| `one_store.py` | The whole module: schema, ingest, ledger, readback, verify, search, links, backup, migration from the pair, migration framework, apply-decisions, cutover, CLI |
 | `near_dup.py` | Near-duplicate detection (F2): same rules/thresholds as `dual-db/near_dup.py`, standalone copy — faster `simhash64` (bit-identical, proven by parity test) and a count-based `find_candidates` (same scores, proven identical) |
 | `entities.py` | Stable entity identity (F1): same rule/namespace as `dual-db/entities.py`, standalone copy |
 | `tests/test_one_store.py` | Core store tests: init, ingest/readback, re-ingest, ledger, FK enforcement, strict contract, links, supersedes, review actions, FTS, near-dup, entities, backup, CLI |
 | `tests/test_migration.py` | Full-corpus tests: 7,615-atom ingest, ledger, readback, `migrate_from_pair` end to end, pre-gate rejection, schema-migration round-trip |
 | `tests/test_parity.py` | Parity proofs vs `dual-db/` (read-only comparison): SimHash, near-dup helpers + candidates/decisions, entity identity, atom id/hash rules, ledger envelope |
+| `tests/test_cutover.py` | Apply-decisions + cutover tests (Dec 8, 2026): F2 decisions on a small migrated store, idempotency, head/rule-version guards, cutover pass/fail, pointer contents, non-destructive rollback |
+| `CUTOVER_2026-12-08.md` | Cutover procedure, the F2-decisions step, the pointer file, rollback — and the plain statement that cutover is NOT executed against the staged store in this run |
 | `MIGRATION_RUN_REPORT_2026-12-02.md` | The migration run report: re-extraction counts, quarantine, deltas vs the pair, checklist results |
 
 ## Schema — `agios_store.db` (schema `onestore-1`)
@@ -207,7 +209,62 @@ python3 one_store.py entity   <atom_id> <name> --db agios_store.db [--mention TE
 python3 one_store.py migrate  --lib atomic_library.db --cont continuity.db \
     --jsonl <fresh re-extracted atoms.jsonl> --db agios_store.db \
     [--batch-size 1000]
+python3 one_store.py apply-decisions --db agios_store.db \
+    --expected-head <migration ledger head> [--rule-version f2-1.0]
+python3 one_store.py cutover --db agios_store.db \
+    --lib atomic_library.db --cont continuity.db \
+    [--manifest cutover.json] [--pointer ../CANONICAL_STORE.json]
+python3 one_store.py rollback --pointer ../CANONICAL_STORE.json \
+    --lib atomic_library.db --cont continuity.db
 ```
+
+## Apply-decisions + cutover (Dec 8, 2026)
+
+The migration preserves the pair's statuses exactly (all active)
+and does NOT apply the F2 decisions — that is a separate,
+ledger-recorded step, and cutover is a separate promotion after
+it. See `CUTOVER_2026-12-08.md` for the full procedure.
+
+* **`apply-decisions`** replays the F2 near-dup decisions the
+  normal ingest path would have made, over all atoms currently
+  `active`, in sorted-id order (the migrated store has no ingest
+  order left; sorted-id replay preserves the normal path's
+  asymmetry — one decision per atom, earlier atom canonical — and
+  makes merge cycles impossible). Every decision gets its own
+  `near_dup_decision_applied` ledger event (atom id, decision,
+  candidate, Jaccard / Hamming, rule version `f2-1.0`), plus one
+  `near_dup_decisions_applied` summary event. It refuses to run
+  unless the ledger head equals the `--expected-head` passed
+  explicitly (the migration head — never guessed), and a second
+  run with the same head and rule version is a no-op (idempotent).
+  Counts are deterministic for a given store but can differ
+  slightly from a decisions-on ingest of the same atoms, because
+  the replay order is not the ingest order — the same tie-break
+  class of divergence as README divergence 5. Measured on a copy
+  of the staged Dec 2 store: see `CUTOVER_2026-12-08.md`.
+* **`cutover`** re-verifies the store against the pair (checks
+  C-1..C-10 — same spirit as the migration's V-1..V-10, with the
+  pass criteria adjusted for a decisions-applied store: events
+  `>= pair + 1`, links `>= pair`, no all-active expectation) and,
+  on pass, writes a `cutover.json` manifest next to the store and
+  updates the `CANONICAL_STORE.json` pointer at the repo root.
+  On ANY check failure it writes nothing and exits non-zero.
+  C-4 checks FTS5 three ways (docsize count, FTS5
+  integrity-check, XOVEI id set) because `COUNT(*) FROM
+  atoms_fts` on an external-content FTS5 table counts the content
+  table's rows, not the indexed docs — it cannot detect a missing
+  index row (proven by test).
+* **`rollback`** rewrites only the pointer file, back to the pair.
+  It moves or deletes no data; the one-store file and the pair
+  are left exactly as they were, and the previous pointer is
+  preserved in the new pointer's `previous` field.
+
+**Cutover is implemented and tested, NOT executed against the
+staged store in this run.** The staged `agios_store.db` is still
+exactly as-migrated (all active, 7,618 events); executing
+apply-decisions + cutover against it needs the coordinator's
+call. The staged 280 MB file still cannot be pushed to GitHub
+as-is (100 MB limit).
 
 ## Migration — Option A (Q1 ruling)
 
@@ -398,16 +455,17 @@ typed links (`supersedes` / `contradicts` / `related` /
 
 ## What the tests prove
 
-Run: `python3 -m unittest discover -s tests -v` → **32/32 pass**
-(7m33s on the final run; the full-corpus tests dominate the time —
-the core + parity suites run in ~5 s).
+Run: `python3 -m unittest discover -s tests -v` → **44/44 pass**
+(17m26s on the Dec 8 run; the full-corpus tests dominate the time —
+the core + parity + cutover suites run in ~1 min).
 
 | Suite | Tests | Result |
 |---|---|---|
 | `tests/test_one_store.py` | 19 | 19 pass |
 | `tests/test_parity.py` | 6 | 6 pass |
 | `tests/test_migration.py` | 7 | 7 pass |
-| **Total** | **32** | **32 pass** |
+| `tests/test_cutover.py` | 12 | 12 pass |
+| **Total** | **44** | **44 pass** |
 
 Full-corpus proofs (in `tests/test_migration.py`): fresh
 re-extraction ingests 7,615 / 7,615 with 0 duplicates; re-ingest
@@ -435,14 +493,22 @@ refused).
   atom (the RC-2 problem). The dual-db README's stance stands.
 * **Downstream consumers of the pair** (graph engine, XOVEI router
   work, anything opening the pair by path) need their input path
-  updated from `--dir` (pair) to the single file. This module does
-  not change those consumers; cutover must wait until the live
-  consumers are pointed at the new file.
+  updated from `--dir` (pair) to the single file. The graph
+  engine's `build` now accepts `--store FILE` (Dec 8, 2026 — a
+  local SQLite read of the store's `atoms` table, proven equal to
+  the JSONL build on the same atoms); other consumers are still
+  on the pair. Cutover itself is implemented (`cutover` /
+  `rollback`, pointer file, manifest — see `CUTOVER_2026-12-08.md`)
+  but NOT executed against the staged store; that needs the
+  coordinator's call.
 * **F2 decisions on the migrated store** (see Divergence 2): the
   migrated store is all-active; the 44 merges / 194 flags the
-  normal path would take are not applied. A later,
-  ledger-recorded step is needed if those decisions are wanted
-  on the migrated store.
+  normal path would take are not applied by the migration. The
+  ledger-recorded step that applies them now exists
+  (`apply-decisions`, rule version `f2-1.0`, proven on a small
+  migrated store and measured on a copy of the staged store — see
+  `CUTOVER_2026-12-08.md`) but has NOT been run against the
+  staged store; that needs the coordinator's call.
 * **F2 tie-break** (see Divergence 5): pin the tie-break in the
   decision rule so dual-db and one-store agree atom-for-atom.
 * **Scale beyond 7,615:** proven at this run's scale. The

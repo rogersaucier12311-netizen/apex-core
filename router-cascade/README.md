@@ -2,7 +2,7 @@
 
 **Status: STAGED, NOT pushed.** Stdlib-only Python. Tests:
 `python3 -m unittest discover -s tests -v` (from this directory) —
-**22/22 pass**. The existing xovei-router tests still pass unchanged
+**33/33 pass**. The existing xovei-router tests still pass unchanged
 (**30/30**).
 
 Piece A of the AGIOS V1 build (Roger, 2026-12-01: "keep working on the
@@ -28,8 +28,10 @@ writes files outside its own state paths, or touches the network.
 | `router_cascade/health.py` | Per-candidate health table + circuit breaker (SQLite) |
 | `router_cascade/verifiers.py` | Stdlib output verifiers (schema / confidence / non-empty / forbidden-pattern) |
 | `router_cascade/ledger.py` | Hash-chained append-only JSONL event log (Handoff Core event shape) |
-| `router_cascade/cli.py` | `route-atom`, `health-show`, `health-record`, `verify-log`, `demo` |
+| `router_cascade/cli.py` | `route-atom`, `health-show`, `health-record`, `verify-log`, `demo`, `record` |
+| `router_cascade/calibration_bridge.py` | Wires cascade outcomes into the calibration store (`record_cascade_result`, ledger replay) — see §4 |
 | `tests/test_router_cascade.py` | 22 tests (see below) |
+| `tests/test_calibration_bridge.py` | 11 tests for the calibration bridge (see below) |
 | `state/` | Runtime state (created on demand; empty in staging) |
 
 `xovei-router/` is imported read-only (same `sys.path` pattern as
@@ -175,7 +177,42 @@ mismatch. Tamper-*evident*, not tamper-*proof* (same honest limit as
 the core). Single-writer discipline; no locking implemented (the
 safe-run guard owns that for pipeline runs).
 
-## Tests (22/22 pass)
+## 4. Calibration bridge (W2, Dec 8, 2026)
+
+`calibration_bridge.record_cascade_result(db, result, ranked)` wires a
+completed cascade run into the calibration store, so cascade results
+become calibratable evidence. It imports `calibration/store.py` as a
+read-only library (never modified) and never writes to the cascade
+ledger. Per run: every ranked candidate is re-scored deterministically
+with `xovei_scoring.score` and recorded as a `kind='candidate'`
+decision; outcomes go in with `source="routing_outcome"` and
+`provenance="checker"` (verifier-measured, never router
+self-assessment — router provenance would be excluded from weight
+calibration). Decision ids are `cascade:<cascade_id>:<candidate>`;
+outcome idempotency keys are `cascade-outcome:<cascade_id>:<candidate>`,
+so recording twice changes nothing.
+
+Status → outcome: `accepted` → winner `success`, each attempted
+non-winner `failure` (verifier rejection reason, or handler failure,
+in the detail); `failed_explicit` / `deadline_exceeded` → each
+attempted candidate `failure`; no candidate ever attempted → the
+first-ranked candidate gets `no_outcome` — a failure is never
+invented for a candidate that never ran (a run with no eligible
+candidates has nothing to record). A run whose result carries a
+non-`None` authorization is refused outright.
+
+`record` CLI command replays a ledger file's completed runs into a
+calibration DB without re-running them (`python3 -m
+router_cascade.cli record --ledger state/cascade_log.jsonl --db
+<calibration db>`, idempotent). Ledger events carry score/decision
+but not scorer factors, so replayed decisions are recorded from the
+ledger's own values, marked `replayed_from_ledger`.
+
+Honest limit: this wires outcomes in; it does NOT calibrate
+anything — calibration still needs ≥ 30 checked outcomes before the
+first auto-apply, and no weight or threshold changes here.
+
+## Tests (33/22+11 pass)
 
 Run from this directory: `python3 -m unittest discover -s tests -v`
 
@@ -198,6 +235,15 @@ Run from this directory: `python3 -m unittest discover -s tests -v`
 | seed idempotent | Second seed inserts 0, skips 170 |
 | verifiers | Schema / confidence / forbidden-pattern / broken-verifier-rejects |
 | ledger chain + tamper | Chain verifies; editing one payload byte fails verification; idempotent replay returns the same event |
+| bridge: accepted run | Winner `success` + loser `failure` recorded from real re-scored decisions; real checker judges winner `correct`, loser `wrong` |
+| bridge: call failure | Raising handler → `failure` with handler reason in the detail |
+| bridge: all rejected | 3 attempted → `failure` each; 4th never attempted → skipped, never labelled a failure |
+| bridge: no-attempt run | Deadline before stage 0 → first-ranked candidate `no_outcome`, never a failure |
+| bridge: no eligible candidates | All gated → nothing recorded |
+| bridge: idempotency | Same run recorded twice / ledger replayed twice → identical row counts |
+| bridge: authorization refused | Result carrying an authorization → `ValueError`, nothing recorded |
+| bridge: ledger untouched | Cascade ledger file byte-identical after bridge + replay; chain still valid |
+| bridge: CLI `record` | Ledger replayed into a calibration DB via the CLI, idempotent; authorized run refused with exit 1 |
 
 Existing scorer untouched: `python3 -m unittest discover -s tests`
 in `xovei-router/` still passes **30/30**.

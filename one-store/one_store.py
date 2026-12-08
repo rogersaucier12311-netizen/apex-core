@@ -96,6 +96,22 @@ migration (``onestore-1 -> onestore-2``, ...), applied in order,
 never skipped, never applied twice, recorded in
 ``migration_history`` in the same transaction that stamps the new
 version. See "Schema versions and migrations" in README.md.
+
+Post-migration steps (Dec 8, 2026): the migration preserves the
+pair's statuses exactly (all active) and does NOT apply the F2
+near-dup decisions the normal ingest path would have made — that is
+a separate, ledger-recorded step,
+:func:`apply_near_dup_decisions` (CLI ``apply-decisions``), which
+replays the F2 decisions in sorted-id order with one
+``near_dup_decision_applied`` event per decision. Cutover is
+:func:`cutover` (CLI ``cutover``): it re-verifies the store against
+the pair (checks C-1..C-10), writes a ``cutover.json`` manifest next
+to the store, and updates the ``CANONICAL_STORE.json`` pointer at
+the repo root. Rollback (:func:`rollback_pointer`, CLI
+``rollback``) only rewrites the pointer back to the pair; it moves
+or deletes no data. Cutover is NOT executed by this module on its
+own — the coordinator decides when to run it. See
+``CUTOVER_2026-12-08.md``.
 """
 
 from __future__ import annotations
@@ -103,6 +119,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -120,6 +137,20 @@ SCHEMA_VERSION = "onestore-1"
 MIGRATED_FROM = "dualdb-1"
 GENESIS = "GENESIS"
 STORE_FILENAME = "agios_store.db"
+
+# F2 near-dup rule version stamped on every
+# ``near_dup_decision_applied`` event (see
+# :func:`apply_near_dup_decisions`). The rule itself lives in
+# ``near_dup.py`` (thresholds ``AUTO_MERGE_JACCARD`` /
+# ``FLAG_JACCARD`` / ``SIMHASH_HAMMING``, norm-hash auto-merge);
+# this version names the rule AS APPLIED HERE, including the
+# sorted-id replay order. If the rule changes (e.g. the Batch-0
+# tie-break pin in ``near_dup.py``), bump this version — a store
+# already decided under an older version refuses a re-run under a
+# new one.
+NEAR_DUP_RULE_VERSION = "f2-1.0"
+NEAR_DUP_DECISION_EVENT = "near_dup_decision_applied"
+NEAR_DUP_DECISIONS_SUMMARY_EVENT = "near_dup_decisions_applied"
 
 # Extractor version stamped on atoms produced by the current extractor.
 # Must match ``extractor.quality_gate.EXTRACTOR_VERSION`` — the two
@@ -953,6 +984,325 @@ def ingest_file(jsonl_path, store_path, batch_size: int | None = None,
 
 
 # ---------------------------------------------------------------------------
+# Apply near-dup decisions to a migrated store (post-migration step)
+# ---------------------------------------------------------------------------
+
+def _decide_for_apply(conn: sqlite3.Connection, atom_id: str, content: str,
+                      norm_hash: str | None) -> dict:
+    """F2 decision for one already-stored atom, replaying the normal
+    ingest path in sorted-id order.
+
+    The normal ingest path decides each atom once, when it is stored,
+    against the atoms already in the store — the earlier atoms stay
+    canonical and the later atom is the one merged or flagged. A
+    migrated store has no ingest order left (its atoms arrived in one
+    suppressed-decisions ingest), so this replay processes atoms in
+    sorted-id order and assesses each atom against the atoms that
+    sort BEFORE it only (candidate id < atom id). That preserves the
+    normal path's asymmetry — one decision per atom, earlier atom
+    canonical — deterministically, and it makes merge cycles
+    impossible (a ``supersedes`` pointer set here always points at a
+    smaller id, so following the chain can never return to the atom
+    being assessed). The rule itself (thresholds, best-candidate
+    pick, reason strings) is identical to
+    ``near_dup.assess_near_dup``; only the candidate set is
+    restricted, because ``assess_near_dup`` takes no candidate list
+    and ``near_dup.py`` is frozen to this module's lane. If the two
+    ever disagree, ``assess_near_dup`` is the reference and this
+    function is the bug.
+
+    Consequence to expect, not a defect: the counts can differ
+    slightly from a decisions-on ingest of the same atoms, for the
+    same reason the dual-db / one-store counts differ by one atom
+    (README divergence 5) — the decision rule breaks ties by pick
+    order, and the replay order (sorted id) is not the ingest order
+    (JSONL order). The counts are deterministic for a given store.
+    """
+    candidates = near_dup.find_candidates(conn, atom_id, content, norm_hash)
+    candidates = [c for c in candidates if c["atom_id"] < atom_id]
+    if not candidates:
+        return {"decision": "none", "candidate": None,
+                "reason": "no earlier-indexed candidate", "candidates": []}
+    best = candidates[0]
+    if best["same_norm_hash"]:
+        return {"decision": "auto_merge", "candidate": best,
+                "reason": "identical normalised text (case/punctuation/"
+                          "whitespace variant of %s)" % best["atom_id"],
+                "candidates": candidates}
+    if best["jaccard"] >= near_dup.AUTO_MERGE_JACCARD:
+        return {"decision": "auto_merge", "candidate": best,
+                "reason": "Jaccard %.3f >= %.2f against %s"
+                          % (best["jaccard"], near_dup.AUTO_MERGE_JACCARD,
+                             best["atom_id"]),
+                "candidates": candidates}
+    # Flag check runs over ALL candidates, not just the best by
+    # Jaccard: a candidate can qualify via SimHash (same words,
+    # reordered) while another leads on Jaccard.
+    flagged = [c for c in candidates
+               if c["jaccard"] >= near_dup.FLAG_JACCARD
+               or c["hamming"] <= near_dup.SIMHASH_HAMMING]
+    if flagged:
+        flagged.sort(key=lambda c: (-c["jaccard"], c["hamming"]))
+        pick = flagged[0]
+        return {"decision": "needs_review", "candidate": pick,
+                "reason": "Jaccard %.3f, SimHash Hamming %d against %s"
+                          % (pick["jaccard"], pick["hamming"],
+                             pick["atom_id"]),
+                "candidates": candidates}
+    return {"decision": "none", "candidate": None,
+            "reason": "best candidate Jaccard %.3f, Hamming %d — below "
+                      "flag thresholds" % (best["jaccard"], best["hamming"]),
+            "candidates": candidates}
+
+
+def _apply_one_stored_decision(conn: sqlite3.Connection, atom: dict,
+                               decision: dict, rule_version: str):
+    """Apply one replayed F2 decision to an already-stored atom.
+
+    Same state change as the ingest path's
+    :func:`_apply_near_dup_decision` (status flip + typed link), but
+    the ledger record is a ``near_dup_decision_applied`` event — the
+    ingest-path kinds (``atom_merged`` / ``near_duplicate_flagged``)
+    would claim the decision happened at ingest time, which it did
+    not. Returns the decision (``"auto_merge"`` / ``"needs_review"``)
+    or None when there was nothing to apply.
+    """
+    if decision["decision"] == "none":
+        return None
+    cand = decision["candidate"]
+    atom_id = atom["id"]
+    if decision["decision"] == "auto_merge":
+        conn.execute(
+            "UPDATE atoms SET status = 'superseded', supersedes = ?"
+            " WHERE id = ?", (cand["atom_id"], atom_id))
+        conn.execute(
+            "INSERT OR IGNORE INTO links"
+            "(from_atom, to_atom, relation, created_at) VALUES(?, ?, ?, ?)",
+            (atom_id, cand["atom_id"], "alias-of", now_iso()))
+    elif decision["decision"] == "needs_review":
+        conn.execute(
+            "UPDATE atoms SET status = 'needs_review' WHERE id = ?",
+            (atom_id,))
+        conn.execute(
+            "INSERT OR IGNORE INTO links"
+            "(from_atom, to_atom, relation, created_at) VALUES(?, ?, ?, ?)",
+            (atom_id, cand["atom_id"], "related", now_iso()))
+    _append_event(conn, NEAR_DUP_DECISION_EVENT, {
+        "atom_id": atom_id,
+        "decision": decision["decision"],
+        "candidate_id": cand["atom_id"],
+        "reason": decision["reason"],
+        "jaccard": cand["jaccard"],
+        "hamming": cand["hamming"],
+        "same_norm_hash": bool(cand["same_norm_hash"]),
+        "rule_version": rule_version,
+    })
+    return decision["decision"]
+
+
+def _decisions_summary_event(store_path, rule_version: str,
+                             expected_head: str) -> dict | None:
+    """The prior ``near_dup_decisions_applied`` summary event for one
+    (rule version, expected head), or None. The summary is the
+    idempotency marker: a whole apply run commits atomically (one
+    transaction), so a summary event exists exactly when a run
+    completed."""
+    conn = connect(store_path)
+    try:
+        for r in conn.execute(
+                "SELECT seq, payload FROM events WHERE kind = ?",
+                (NEAR_DUP_DECISIONS_SUMMARY_EVENT,)):
+            payload = json.loads(r["payload"])
+            if (payload.get("rule_version") == rule_version
+                    and payload.get("expected_head") == expected_head):
+                payload["summary_event_seq"] = r["seq"]
+                return payload
+        return None
+    finally:
+        conn.close()
+
+
+def near_dup_decision_state(store_path) -> dict:
+    """Ledger-recorded F2 decision state of a store: how many
+    ``near_dup_decision_applied`` events exist, broken down by
+    decision, which rule versions they carry, and any summary
+    events. Used by cutover for the manifest (informational — a
+    store with no decisions applied can still cut over)."""
+    conn = connect(store_path)
+    try:
+        by_decision: dict[str, int] = {}
+        rule_versions = set()
+        for r in conn.execute(
+                "SELECT payload FROM events WHERE kind = ?",
+                (NEAR_DUP_DECISION_EVENT,)):
+            p = json.loads(r["payload"])
+            by_decision[p.get("decision")] = \
+                by_decision.get(p.get("decision"), 0) + 1
+            if p.get("rule_version"):
+                rule_versions.add(p["rule_version"])
+        summaries = [json.loads(r["payload"]) for r in conn.execute(
+            "SELECT payload FROM events WHERE kind = ?",
+            (NEAR_DUP_DECISIONS_SUMMARY_EVENT,))]
+        return {
+            "applied": bool(by_decision),
+            "decision_events": sum(by_decision.values()),
+            "by_decision": by_decision,
+            "auto_merged": by_decision.get("auto_merge", 0),
+            "needs_review": by_decision.get("needs_review", 0),
+            "rule_versions": sorted(rule_versions),
+            "summary_events": summaries,
+        }
+    finally:
+        conn.close()
+
+
+def apply_near_dup_decisions(store_path, expected_head: str,
+                             rule_version: str = NEAR_DUP_RULE_VERSION) -> dict:
+    """Apply the F2 near-dup decisions to a migrated store, as a
+    ledger-recorded step.
+
+    This is the step the migration deliberately did NOT take (README
+    divergence 2): the migrated store preserves the pair's statuses
+    exactly (all active), because a status flip with no ledger event
+    explaining it would be a provenance hole. Here every decision
+    gets its own ``near_dup_decision_applied`` ledger event (atom id,
+    decision, candidate, Jaccard / Hamming scores, rule version),
+    plus one ``near_dup_decisions_applied`` summary event. The whole
+    run is ONE transaction: it commits atomically or not at all.
+
+    ``expected_head`` is the ledger head the store must have before
+    this step runs — the migration head (``7627fc2c…`` for the Dec 2
+    staged migration). The run REFUSES to touch a store whose head
+    does not match: decisions are never applied to an unknown store
+    state. Pass the head explicitly; it is never guessed.
+
+    Idempotent: a second run with the same ``expected_head`` and
+    ``rule_version`` finds the prior run's summary event and returns
+    ``{"already_applied": True, ...}`` with no writes. A run under a
+    different rule version after a run already completed is refused
+    (decisions made under one rule version are not silently
+    re-decided under another).
+
+    Only atoms currently ``active`` with no producer ``supersedes``
+    pointer are assessed (a producer correction is a different
+    mechanism, handled at ingest; such atoms are counted as
+    ``skipped_producer_supersedes`` and left alone). Decisions
+    replay the normal ingest path in sorted-id order (see
+    :func:`_decide_for_apply`); counts are deterministic for a given
+    store but can differ slightly from a decisions-on ingest of the
+    same atoms, because the replay order is not the ingest order.
+
+    Returns the run summary (counts + new ledger head).
+    """
+    chain = verify_chain(store_path)
+    if not chain["valid"]:
+        raise OneStoreError(
+            "ledger chain is NOT valid"
+            f" (failed_seq={chain['failed_seq']},"
+            f" reason={chain['reason']}) — refusing to apply decisions")
+    head = chain["head"]
+    prior = _decisions_summary_event(store_path, rule_version, expected_head)
+    if prior is not None:
+        return {"already_applied": True,
+                "rule_version": rule_version,
+                "expected_head": expected_head,
+                "assessed": prior["assessed"],
+                "auto_merged": prior["auto_merged"],
+                "needs_review": prior["needs_review"],
+                "unchanged": prior["unchanged"],
+                "skipped_producer_supersedes":
+                    prior["skipped_producer_supersedes"],
+                "decision_events":
+                    prior["auto_merged"] + prior["needs_review"],
+                "summary_event_seq": prior.get("summary_event_seq"),
+                "head": head,
+                "ledger_valid": True}
+    if head != expected_head:
+        # A run under a different rule version already completed
+        # against this same expected head: refuse, don't re-decide.
+        conn = connect(store_path)
+        try:
+            other = [json.loads(r["payload"]) for r in conn.execute(
+                "SELECT payload FROM events WHERE kind = ?",
+                (NEAR_DUP_DECISIONS_SUMMARY_EVENT,))]
+        finally:
+            conn.close()
+        for payload in other:
+            if payload.get("expected_head") == expected_head:
+                raise OneStoreError(
+                    "decisions were already applied against expected head"
+                    f" {expected_head[:12]}… under rule version"
+                    f" {payload.get('rule_version')!r}, not {rule_version!r}"
+                    " — refusing to re-decide under a different rule"
+                    " version")
+        raise OneStoreError(
+            "ledger head does not match the expected head"
+            f" (store head {head}, expected {expected_head}) —"
+            " refusing to apply decisions to an unknown store state")
+    conn = connect(store_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        # Re-check the head inside the write transaction: the head
+        # must still be the expected one now, not just when checked.
+        current = conn.execute(
+            "SELECT hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+        current_head = current["hash"] if current else None
+        if current_head != expected_head:
+            raise OneStoreError(
+                "ledger head changed during the run"
+                f" (now {current_head}, expected {expected_head}) —"
+                " aborting, nothing written")
+        rows = conn.execute(
+            "SELECT id, content, norm_hash, supersedes FROM atoms"
+            " WHERE status = 'active' ORDER BY id").fetchall()
+        counts = {"assessed": 0, "auto_merged": 0, "needs_review": 0,
+                  "unchanged": 0, "skipped_producer_supersedes": 0}
+        for r in rows:
+            if r["supersedes"] is not None:
+                counts["skipped_producer_supersedes"] += 1
+                continue
+            counts["assessed"] += 1
+            decision = _decide_for_apply(
+                conn, r["id"], r["content"], r["norm_hash"])
+            applied = _apply_one_stored_decision(
+                conn, dict(r), decision, rule_version)
+            if applied == "auto_merge":
+                counts["auto_merged"] += 1
+            elif applied == "needs_review":
+                counts["needs_review"] += 1
+            else:
+                counts["unchanged"] += 1
+        summary_payload = {
+            "rule_version": rule_version,
+            "expected_head": expected_head,
+            "head_before": expected_head,
+            **counts,
+        }
+        event = _append_event(
+            conn, NEAR_DUP_DECISIONS_SUMMARY_EVENT, summary_payload)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    chain_after = verify_chain(store_path)
+    if not chain_after["valid"]:
+        raise OneStoreError(
+            "ledger chain invalid after applying decisions"
+            f" (failed_seq={chain_after['failed_seq']}) — store may be"
+            " inconsistent; restore from backup")
+    return {"already_applied": False,
+            "rule_version": rule_version,
+            "expected_head": expected_head,
+            **counts,
+            "decision_events": counts["auto_merged"] + counts["needs_review"],
+            "summary_event_seq": event["seq"],
+            "head": chain_after["head"],
+            "ledger_valid": True}
+
+
+# ---------------------------------------------------------------------------
 # Links
 # ---------------------------------------------------------------------------
 
@@ -1749,6 +2099,55 @@ def migrate_from_pair(lib_path, cont_path, jsonl_path, dest_path,
     }
 
 
+def _payload_reference_problems(conn: sqlite3.Connection) -> list:
+    """Audit every event-payload atom reference on an open connection.
+
+    Returns a list of ``(seq, problem)`` pairs: an atom reference
+    (``$.atom_id`` / ``$.from_atom`` / ``$.to_atom`` /
+    ``$.superseded_by`` / ``$.merged_into`` / ``$.candidate_id`` /
+    ``$.contradicted_by``) naming an atom with no row, an
+    ``ingest`` / ``extraction`` event whose ``run_id`` is in neither
+    the atoms table nor a ``migration`` event's recorded
+    ``previous_run_id``, or an unparsable payload. Empty means every
+    payload reference resolves. This is V-7 of
+    :func:`verify_migration` and C-7 of :func:`verify_cutover`;
+    the two checklists share this audit so a reference that passes
+    one cannot fail the other.
+    """
+    known_runs = {r["run_id"] for r in conn.execute(
+        "SELECT DISTINCT run_id FROM atoms")}
+    for r in conn.execute(
+            "SELECT payload FROM events WHERE kind = 'migration'"):
+        prev = json.loads(r["payload"]).get("previous_run_id")
+        if isinstance(prev, str):
+            known_runs.add(prev)
+        elif isinstance(prev, list):
+            known_runs.update(prev)
+    dangling = []
+    for r in conn.execute("SELECT seq, kind, payload FROM events"):
+        try:
+            p = json.loads(r["payload"])
+        except json.JSONDecodeError:
+            dangling.append((r["seq"], "unparsable payload"))
+            continue
+        for key in ("atom_id", "from_atom", "to_atom", "superseded_by",
+                    "merged_into", "candidate_id", "contradicted_by"):
+            ref = p.get(key)
+            if ref is not None:
+                ok = conn.execute(
+                    "SELECT 1 FROM atoms WHERE id = ?", (ref,)).fetchone()
+                if ok is None:
+                    dangling.append((r["seq"], f"{key}={ref}"))
+        if r["kind"] in ("ingest", "extraction"):
+            run_id = p.get("run_id")
+            rids = [run_id] if isinstance(run_id, str) else (
+                run_id if isinstance(run_id, list) else [])
+            for rid in rids:
+                if rid not in known_runs:
+                    dangling.append((r["seq"], f"run_id={rid}"))
+    return dangling
+
+
 def verify_migration(store_path, lib_path, cont_path, pair_fp=None) -> dict:
     """Verification checklist for a migrated store (design spec §6).
 
@@ -1882,40 +2281,11 @@ def verify_migration(store_path, lib_path, cont_path, pair_fp=None) -> dict:
     # recorded by a migration event (Option A: the copied ledger's
     # ingest events belong to the pair's run, while the atoms carry
     # the new run id — the old run id is documented history, not a
-    # dangling reference).
+    # dangling reference). Shared audit: see
+    # _payload_reference_problems.
     conn = connect(store_path)
     try:
-        known_runs = {r["run_id"] for r in conn.execute(
-            "SELECT DISTINCT run_id FROM atoms")}
-        for r in conn.execute(
-                "SELECT payload FROM events WHERE kind = 'migration'"):
-            prev = json.loads(r["payload"]).get("previous_run_id")
-            if isinstance(prev, str):
-                known_runs.add(prev)
-            elif isinstance(prev, list):
-                known_runs.update(prev)
-        dangling = []
-        for r in conn.execute("SELECT seq, kind, payload FROM events"):
-            try:
-                p = json.loads(r["payload"])
-            except json.JSONDecodeError:
-                dangling.append((r["seq"], "unparsable payload"))
-                continue
-            for key in ("atom_id", "from_atom", "to_atom", "superseded_by",
-                        "merged_into", "candidate_id", "contradicted_by"):
-                ref = p.get(key)
-                if ref is not None:
-                    ok = conn.execute(
-                        "SELECT 1 FROM atoms WHERE id = ?", (ref,)).fetchone()
-                    if ok is None:
-                        dangling.append((r["seq"], f"{key}={ref}"))
-            if r["kind"] in ("ingest", "extraction"):
-                run_id = p.get("run_id")
-                rids = [run_id] if isinstance(run_id, str) else (
-                    run_id if isinstance(run_id, list) else [])
-                for rid in rids:
-                    if rid not in known_runs:
-                        dangling.append((r["seq"], f"run_id={rid}"))
+        dangling = _payload_reference_problems(conn)
     finally:
         conn.close()
     _check("V-7", not dangling, {"dangling": dangling[:10],
@@ -1942,6 +2312,384 @@ def verify_migration(store_path, lib_path, cont_path, pair_fp=None) -> dict:
            " run ingest_file() on the same input and expect"
            " stored_new=0, skipped_duplicate=<atoms>")
     return checks
+
+
+# ---------------------------------------------------------------------------
+# Cutover — verify a migrated store, promote it to canonical (Dec 8, 2026)
+# ---------------------------------------------------------------------------
+
+def verify_cutover(store_path, lib_path, cont_path, pair_fp=None) -> dict:
+    """Verification checklist for cutover (C-1..C-10).
+
+    Same spirit as :func:`verify_migration` (V-1..V-10), but for a
+    store that has already been migrated AND had its F2 decisions
+    applied — so the pass criteria differ in exactly the places the
+    decisions step changes:
+
+    * C-1 row counts vs the pair: atoms / sources must still match
+      the pair exactly, but events are ``>= pair events + 1``
+      (migration event + decision events + any legitimate later
+      ingest events) and links are ``>= pair links`` — not exactly
+      equal, because apply-decisions adds exactly one link per
+      decision (``alias-of`` for a merge, ``related`` for a flag).
+      The check guards against LOSS (fewer atoms / sources / links
+      / events than the pair has), not against the ledger-recorded
+      additions the decisions step makes; the exact counts are
+      recorded in the check detail and the manifest.
+    * C-6 ledger: the chain must be valid, the ``migration`` event
+      must be present, and the head before the migration event must
+      still be the pair's head — the decisions extend the chain, they
+      do not rewrite it.
+    * There is NO all-active check (that was V-10): after
+      apply-decisions the store legitimately holds ``superseded`` /
+      ``needs_review`` atoms. C-10 checks integrity + that the status
+      counts reconcile to the atom count instead.
+
+    C-2 (atom identity, both directions), C-3 (no duplicates), C-4
+    (FTS5 intact — docsize count + integrity-check + same ``XOVEI``
+    search ids as the pair; see the C-4 note below on why
+    ``COUNT(*) FROM atoms_fts`` alone cannot prove this), C-5
+    (source counters reconcile), C-7 (payload references resolve —
+    shared audit with V-7), C-8 (FK enforcement) and C-9 (read-back
+    sample vs the pair) are the migration checks unchanged. A check
+    that cannot run is reported ``passed: False`` with a ``detail``
+    saying so — never silently passed.
+    """
+    if pair_fp is None:
+        pair_fp = _fingerprint_pair(lib_path, cont_path)
+    checks: dict[str, dict] = {}
+
+    def _check(cid, passed, detail):
+        checks[cid] = {"passed": bool(passed), "detail": detail}
+
+    conn = connect(store_path)
+    try:
+        atoms_n = conn.execute("SELECT COUNT(*) FROM atoms").fetchone()[0]
+        sources_n = conn.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
+        events_n = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        links_n = conn.execute("SELECT COUNT(*) FROM links").fetchone()[0]
+        new_ids = {r["id"] for r in conn.execute("SELECT id FROM atoms")}
+        pair_ids = set(pair_fp["atom_ids"])
+        fts_n = conn.execute("SELECT COUNT(*) FROM atoms_fts").fetchone()[0]
+        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        by_status = {r["status"]: r["n"] for r in conn.execute(
+            "SELECT status, COUNT(*) AS n FROM atoms GROUP BY status")}
+        needs_review = conn.execute(
+            "SELECT COUNT(*) FROM atoms WHERE status='needs_review'").fetchone()[0]
+        mig = conn.execute(
+            "SELECT * FROM events WHERE kind='migration' ORDER BY seq DESC"
+            " LIMIT 1").fetchone()
+        prev_head = None
+        if mig is not None:
+            prev_row = conn.execute(
+                "SELECT hash FROM events WHERE seq = ?", (mig["seq"] - 1,)).fetchone()
+            prev_head = prev_row["hash"] if prev_row else None
+    finally:
+        conn.close()
+
+    _check("C-1", atoms_n == pair_fp["atoms"]
+           and sources_n == pair_fp["sources"]
+           and links_n >= pair_fp["links"]
+           and events_n >= pair_fp["events"] + 1,
+           {"atoms": atoms_n, "sources": sources_n, "events": events_n,
+            "links": links_n, "pair": {k: pair_fp[k] for k in (
+                "atoms", "sources", "events", "links")},
+            "note": "links/events are >= pair: apply-decisions adds"
+                    " one link + one event per decision"})
+    _check("C-2", new_ids == pair_ids,
+           {"missing_in_new": sorted(pair_ids - new_ids)[:5],
+            "extra_in_new": sorted(new_ids - pair_ids)[:5],
+            "count": len(new_ids)})
+    conn = connect(store_path)
+    try:
+        distinct_ids = conn.execute(
+            "SELECT COUNT(DISTINCT id) FROM atoms").fetchone()[0]
+        distinct_hash = conn.execute(
+            "SELECT COUNT(DISTINCT content_hash) FROM atoms").fetchone()[0]
+    finally:
+        conn.close()
+    _check("C-3", distinct_ids == atoms_n and distinct_hash == atoms_n,
+           {"atoms": atoms_n, "distinct_ids": distinct_ids,
+            "distinct_content_hash": distinct_hash})
+    # C-4: FTS5 intact. NOTE: SELECT COUNT(*) FROM atoms_fts on an
+    # external-content FTS5 table counts the CONTENT table's rows,
+    # not the indexed docs — deleting an index row leaves the count
+    # unchanged while MATCH queries lose the document (proven by
+    # test: count stayed 9, atoms_fts_docsize fell to 8). So "intact"
+    # is checked three ways: the docsize table (one row per indexed
+    # doc) must equal the atom count, the FTS5 integrity-check must
+    # be clean, and the XOVEI search must return the same ids as the
+    # pair.
+    try:
+        pair_lib = sqlite3.connect(
+            "file:%s?mode=ro" % Path(lib_path).expanduser(), uri=True)
+        pair_lib.row_factory = sqlite3.Row
+        try:
+            pair_xovei = {r["id"] for r in pair_lib.execute(
+                "SELECT a.id FROM atoms_fts f JOIN atoms a"
+                " ON a.rowid = f.rowid WHERE atoms_fts MATCH '\"XOVEI\"'")}
+        finally:
+            pair_lib.close()
+        new_xovei = {h["id"] for h in search(store_path, "XOVEI", limit=100000)}
+        conn = connect(store_path)
+        try:
+            docsize_n = conn.execute(
+                "SELECT COUNT(*) FROM atoms_fts_docsize").fetchone()[0]
+            integrity_rows = conn.execute(
+                "INSERT INTO atoms_fts(atoms_fts)"
+                " VALUES('integrity-check')").fetchall()
+        finally:
+            conn.close()
+        _check("C-4", docsize_n == atoms_n and not integrity_rows
+               and new_xovei == pair_xovei,
+               {"fts_rows": fts_n, "docsize_rows": docsize_n,
+                "atoms": atoms_n,
+                "fts_integrity_problems": [dict(r) for r in integrity_rows][:5],
+                "xovei_pair": len(pair_xovei), "xovei_new": len(new_xovei),
+                "xovei_diff": sorted(pair_xovei ^ new_xovei)[:5]})
+    except Exception as exc:  # pair unreadable / no FTS — report, don't pass
+        _check("C-4", False, f"not run: {exc}")
+    # C-5: source counters reconcile.
+    conn = connect(store_path)
+    try:
+        bad_sources = conn.execute(
+            "SELECT s.source_sha256, s.source_path, s.atom_count,"
+            " (SELECT COUNT(*) FROM atoms a WHERE"
+            "  a.source_sha256 = s.source_sha256"
+            "  AND a.source_path = s.source_path) AS actual"
+            " FROM sources s WHERE s.atom_count != actual").fetchall()
+        total_counted = conn.execute(
+            "SELECT COALESCE(SUM(atom_count), 0) FROM sources").fetchone()[0]
+    finally:
+        conn.close()
+    _check("C-5", not bad_sources and total_counted == atoms_n,
+           {"mismatched_sources": len(bad_sources),
+            "sum_atom_count": total_counted, "atoms": atoms_n})
+    # C-6: ledger valid, migration event present, head before the
+    # migration event is still the pair's head, events >= pair + 1.
+    chain = verify_chain(store_path)
+    _check("C-6", chain["valid"] and mig is not None
+           and prev_head == pair_fp["ledger_head"]
+           and events_n >= pair_fp["events"] + 1,
+           {"valid": chain["valid"], "events": events_n,
+            "pair_events": pair_fp["events"],
+            "head_before_migration": prev_head,
+            "pair_head": pair_fp["ledger_head"],
+            "migration_seq": mig["seq"] if mig is not None else None,
+            "head": chain["head"]})
+    # C-7: payload references resolve (shared audit with V-7).
+    conn = connect(store_path)
+    try:
+        dangling = _payload_reference_problems(conn)
+    finally:
+        conn.close()
+    _check("C-7", not dangling,
+           {"dangling": [list(d) for d in dangling[:10]],
+            "dangling_count": len(dangling)})
+    # C-8: FK enforcement proof (same probe as V-8).
+    v8 = _fk_enforcement_probe(store_path)
+    _check("C-8", v8["passed"], v8)
+    # C-9: read-back sample matches the pair field-for-field.
+    v9 = _readback_sample_vs_pair(store_path, lib_path, cont_path, pair_fp)
+    _check("C-9", v9["passed"], v9)
+    # C-10: integrity ok and the status counts reconcile to the atom
+    # count. (No all-active expectation here — that was V-10, and
+    # apply-decisions legitimately changes statuses.)
+    _check("C-10", integrity == "ok"
+           and sum(by_status.values()) == atoms_n,
+           {"integrity": integrity, "by_status": by_status,
+            "needs_review": needs_review})
+    return checks
+
+
+def _atomic_write_json(path, data) -> Path:
+    """Write JSON atomically: temp file in the same directory +
+    ``os.replace``, so a crash can never leave a torn file. Returns
+    the final path."""
+    path = Path(path).expanduser()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n",
+                   encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def _pair_pointer_block(lib_path, cont_path, pair_fp) -> dict:
+    """The pair block shared by the cutover manifest, the canonical
+    pointer, and the rollback pointer: file paths + on-disk hashes +
+    counts + ledger head, so any consumer can verify the rollback
+    artifact without guessing."""
+    lib_path = Path(lib_path).expanduser()
+    cont_path = Path(cont_path).expanduser()
+    directory = None
+    if lib_path.parent == cont_path.parent:
+        directory = str(lib_path.parent)
+    return {
+        "directory": directory,
+        "atomic_library": str(lib_path),
+        "continuity": str(cont_path),
+        "atomic_library_sha256": pair_fp["atomic_library_sha256"],
+        "continuity_sha256": pair_fp["continuity_sha256"],
+        "atoms": pair_fp["atoms"],
+        "sources": pair_fp["sources"],
+        "events": pair_fp["events"],
+        "links": pair_fp["links"],
+        "ledger_head": pair_fp["ledger_head"],
+    }
+
+
+def cutover(store_path, lib_path, cont_path,
+            pointer_path=None, manifest_path=None) -> dict:
+    """Cut over a migrated one-store to canonical.
+
+    (a) Re-runs the cutover verification checklist
+    (:func:`verify_cutover`, C-1..C-10) against the store + the pair.
+    On ANY check failure it raises :class:`OneStoreError` and writes
+    NOTHING — no manifest, no pointer. (b) On pass, writes a
+    ``cutover.json`` manifest next to the store (store path + sha256,
+    pair fingerprints, ledger head, checks passed, timestamp, F2
+    decision state, rollback pointer = the pair directory, which is
+    preserved read-only). (c) Writes/updates the
+    ``CANONICAL_STORE.json`` pointer — by default at the repo root
+    above the store's directory (the staged-tree layout:
+    ``<root>/one-store/agios_store.db`` → ``<root>/CANONICAL_STORE.json``);
+    pass ``pointer_path`` explicitly for any other layout. The
+    pointer records which store file is canonical, its sha256, and
+    the manifest path; consumers resolve the canonical store through
+    this pointer, never by guessing a path. A previous pointer's
+    contents are preserved in the new pointer's ``previous`` field,
+    so the promotion itself is recorded.
+
+    The pointer file is the commit point: the manifest is written
+    first, the pointer last. A manifest without a pointer update
+    changes nothing about what is canonical.
+
+    This function does NOT decide whether cutover should happen —
+    that is the coordinator's call. It only implements the procedure.
+    """
+    store_path = Path(store_path).expanduser()
+    lib_path = Path(lib_path).expanduser()
+    cont_path = Path(cont_path).expanduser()
+    pair_fp = _fingerprint_pair(lib_path, cont_path)
+    checks = verify_cutover(store_path, lib_path, cont_path, pair_fp)
+    failed = {k: v for k, v in checks.items() if not v["passed"]}
+    if failed:
+        raise OneStoreError(
+            "cutover checks failed: " + ", ".join(sorted(failed))
+            + " — nothing written")
+    chain = verify_chain(store_path)
+    decisions = near_dup_decision_state(store_path)
+    store_sha = _sha256_file(store_path)
+    if manifest_path is None:
+        manifest_path = store_path.parent / "cutover.json"
+    else:
+        manifest_path = Path(manifest_path).expanduser()
+    if pointer_path is None:
+        pointer_path = store_path.parent.parent / "CANONICAL_STORE.json"
+    else:
+        pointer_path = Path(pointer_path).expanduser()
+    rollback_cmd = (
+        "python3 one_store.py rollback --pointer %s --lib %s --cont %s"
+        % (pointer_path, lib_path, cont_path))
+    manifest = {
+        "cutover_at": now_iso(),
+        "store_path": str(store_path),
+        "store_sha256": store_sha,
+        "store_bytes": store_path.stat().st_size,
+        "schema_version": schema_version(store_path),
+        "ledger_head": chain["head"],
+        "ledger_events": chain["events"],
+        "pair": _pair_pointer_block(lib_path, cont_path, pair_fp),
+        "checks": checks,
+        "f2_decisions": {
+            "applied": decisions["applied"],
+            "rule_versions": decisions["rule_versions"],
+            "auto_merged": decisions["auto_merged"],
+            "needs_review": decisions["needs_review"],
+            "decision_events": decisions["decision_events"],
+        },
+        "rollback": {
+            "method": "point CANONICAL_STORE.json back at the pair"
+                      " (no data is moved or deleted)",
+            "command": rollback_cmd,
+            "pair_directory": _pair_pointer_block(
+                lib_path, cont_path, pair_fp)["directory"],
+        },
+        "pointer_path": str(pointer_path),
+    }
+    _atomic_write_json(manifest_path, manifest)
+    previous = None
+    if pointer_path.exists():
+        try:
+            previous = json.loads(pointer_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            previous = {"unreadable": True}
+    pointer = {
+        "canonical_kind": "one-store",
+        "store_path": str(store_path),
+        "store_sha256": store_sha,
+        "schema_version": schema_version(store_path),
+        "ledger_head": chain["head"],
+        "manifest_path": str(manifest_path),
+        "pair": _pair_pointer_block(lib_path, cont_path, pair_fp),
+        "cutover_at": manifest["cutover_at"],
+        "previous": previous,
+    }
+    _atomic_write_json(pointer_path, pointer)
+    return {"manifest_path": str(manifest_path),
+            "pointer_path": str(pointer_path),
+            "manifest": manifest,
+            "pointer": pointer,
+            "checks": checks}
+
+
+def read_pointer(pointer_path) -> dict | None:
+    """Read a ``CANONICAL_STORE.json`` pointer (None if absent)."""
+    p = Path(pointer_path).expanduser()
+    if not p.exists():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def rollback_pointer(pointer_path, lib_path, cont_path) -> dict:
+    """Point ``CANONICAL_STORE.json`` back at the dual-db pair.
+
+    This is the whole of rollback, and it is deliberately
+    non-destructive: only the pointer file is rewritten. The
+    one-store file is left exactly as it was (its manifest still
+    records the cutover that happened), the pair is left exactly as
+    it was (it was never written to), and the previous pointer's
+    contents are preserved in the new pointer's ``previous`` field,
+    so cutting over again is just another :func:`cutover` run. The
+    pair is fingerprinted read-only first (and its chain verified —
+    a broken ledger is never pointed at as canonical); a fingerprint
+    failure raises and writes nothing.
+    """
+    pointer_path = Path(pointer_path).expanduser()
+    lib_path = Path(lib_path).expanduser()
+    cont_path = Path(cont_path).expanduser()
+    pair_fp = _fingerprint_pair(lib_path, cont_path)
+    previous = None
+    if pointer_path.exists():
+        try:
+            previous = json.loads(pointer_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            previous = {"unreadable": True}
+    pointer = {
+        "canonical_kind": "pair",
+        "store_path": None,
+        "store_sha256": None,
+        "schema_version": None,
+        "ledger_head": None,
+        "manifest_path": None,
+        "pair": _pair_pointer_block(lib_path, cont_path, pair_fp),
+        "rolled_back_at": now_iso(),
+        "previous": previous,
+    }
+    _atomic_write_json(pointer_path, pointer)
+    return {"pointer_path": str(pointer_path),
+            "pointer": pointer}
 
 
 def _fk_enforcement_probe(store_path) -> dict:
@@ -2210,6 +2958,42 @@ def main(argv=None) -> int:
                    help="quarantine count from the extractor's run report"
                         " (recorded in the migration event payload)")
 
+    p = sub.add_parser(
+        "apply-decisions",
+        help="apply the F2 near-dup decisions to a migrated store"
+             " (ledger-recorded; the step the migration skipped)")
+    _db_arg(p)
+    p.add_argument("--expected-head", required=True,
+                   help="ledger head the store must have before this step"
+                        " (the migration head); refuses to run on any"
+                        " other store state — never guessed")
+    p.add_argument("--rule-version", default=NEAR_DUP_RULE_VERSION,
+                   help="F2 rule version to stamp on decision events"
+                        " (default: %(default)s)")
+
+    p = sub.add_parser(
+        "cutover",
+        help="verify a migrated store against the pair and promote it"
+             " to canonical via CANONICAL_STORE.json")
+    _db_arg(p)
+    p.add_argument("--lib", required=True, help="pair atomic_library.db")
+    p.add_argument("--cont", required=True, help="pair continuity.db")
+    p.add_argument("--manifest", default=None,
+                   help="cutover manifest path (default: cutover.json"
+                        " next to the store)")
+    p.add_argument("--pointer", default=None,
+                   help="CANONICAL_STORE.json path (default: repo root"
+                        " above the store's directory)")
+
+    p = sub.add_parser(
+        "rollback",
+        help="point CANONICAL_STORE.json back at the dual-db pair"
+             " (non-destructive: only the pointer file changes)")
+    p.add_argument("--pointer", required=True,
+                   help="CANONICAL_STORE.json path")
+    p.add_argument("--lib", required=True, help="pair atomic_library.db")
+    p.add_argument("--cont", required=True, help="pair continuity.db")
+
     args = parser.parse_args(argv)
     try:
         if args.cmd == "init":
@@ -2290,6 +3074,20 @@ def main(argv=None) -> int:
                 print("MIGRATION CHECKS FAILED — see checks above",
                       file=sys.stderr)
                 return 1
+        elif args.cmd == "apply-decisions":
+            result = apply_near_dup_decisions(
+                args.db, args.expected_head, args.rule_version)
+            print(json.dumps(result, indent=2, sort_keys=True))
+            if result.get("already_applied"):
+                print("decisions already applied under this rule version"
+                      " — no changes", file=sys.stderr)
+        elif args.cmd == "cutover":
+            result = cutover(args.db, args.lib, args.cont,
+                             args.pointer, args.manifest)
+            print(json.dumps(result, indent=2, sort_keys=True, default=str))
+        elif args.cmd == "rollback":
+            result = rollback_pointer(args.pointer, args.lib, args.cont)
+            print(json.dumps(result, indent=2, sort_keys=True, default=str))
     except OneStoreError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

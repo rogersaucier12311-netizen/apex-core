@@ -1,0 +1,997 @@
+{
+  "assignment_anchor": {
+    "continuity_event_97": "6746a6bb-4598-46c2-8855-578f1d74e271",
+    "live_counts_after_roadmap_insert_per_coordinator_note": {
+      "note": "18 AMACG roadmap tasks inserted Dec 8 ~13:08 EST per Pax; referenced, not independently read by WF-LOG.",
+      "tasks": 52,
+      "total": 229
+    },
+    "live_head_sequence_no": 98,
+    "live_row_counts_at_retrieval": {
+      "artifact_registry": 41,
+      "continuity_checkpoints": 24,
+      "continuity_events": 95,
+      "source_registry": 9,
+      "tasks": 34,
+      "total": 211,
+      "workstreams": 8
+    },
+    "note": "Anchor IDs copied from continuity_payloads_2026-12-08.json (verified live Dec 8, 2026 by Pax). Live head at that retrieval: sequence_no 98. Live row counts at that retrieval: workstreams 8, tasks 34, continuity_events 95, continuity_checkpoints 24, source_registry 9, artifact_registry 41 (211 total). The 18 AMACG roadmap tasks from that file were inserted live Dec 8 ~13:08 EST per the coordinator's note (live tasks 34 -> 52, project total 211 -> 229 rows); those live counts are referenced from the coordinator's note, NOT from a live read by WF-LOG. Do NOT claim the 18 roadmap tasks are live on WF-LOG's authority.",
+    "retrieved": "2026-12-08 11:45 EST snapshot (browser re-review of AGIOS-CONTINUITY-CORE), per continuity_payloads_2026-12-08.json",
+    "task": "e78eb9cb-a875-4d37-8e44-90c0b6cea660"
+  },
+  "continuity_events": [
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "c120ea7d-3404-430e-9083-e164edfd61a7",
+      "event_type": "workforce_batch_completed",
+      "payload": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_summary": {
+          "fixups_reverified_pass": [
+            "WF-02b/c (CK-R)",
+            "WF-13b (CK-R)"
+          ],
+          "not_verified": [
+            "WF-02d (applied; re-check running in parallel; status planned, pending re-check)"
+          ],
+          "partial_fail_then_fixed": [
+            "WF-12 (CK-E PARTIAL FAIL, missing incident disclosure; WF-12b fix-up; CK-R re-check PASS)"
+          ],
+          "pass_both_checkers": [
+            "WF-01 (CK-A, CK-B)",
+            "WF-02 (CK-C, CK-D)",
+            "WF-03 (CK-C, CK-E)",
+            "WF-04 (CK-D, CK-F)",
+            "WF-05 (CK-A, CK-E)",
+            "WF-06 (CK-B, CK-F)",
+            "WF-07 (CK-C, CK-F)",
+            "WF-08 (CK-D, CK-F)",
+            "WF-09 (CK-A, CK-E)",
+            "WF-10 (CK-G, CK-H)",
+            "WF-11 (CK-B, CK-D)",
+            "WF-13 (CK-A, CK-C)"
+          ]
+        },
+        "deliverable_count": 13,
+        "deliverable_task_ids": [
+          "efa5e3da-542e-45d4-92ed-2fd123f87cf1",
+          "950450d2-a713-4cdb-845c-8ec6b01874bd",
+          "a25624dd-a746-4d71-85b1-1801f02f69fd",
+          "f0b23082-0e60-4da8-a63b-fbd5371366e8",
+          "b51f85e8-ef33-4155-8128-b419174b8104",
+          "5e6acc7e-7150-49e6-8329-638c9deac8df",
+          "94f46e3c-fa6f-4f98-9e66-1a4d2e9c9b37",
+          "a6084f89-edf6-41ea-8c39-c623be01589f",
+          "43104e93-5636-4e45-9912-97a9280e13ab",
+          "b0f3a154-a314-47f4-8943-964efb626081",
+          "a62159ed-b031-4a72-aa6e-0ece2a25b2cd",
+          "51fa9427-225d-4484-a5ee-06f745181b18",
+          "b44946a8-826b-48e5-8efe-1092812896cf"
+        ],
+        "follow_on_task_ids": [
+          "5b39ca65-6b48-4899-be8d-3c5de8ba02e0",
+          "38b502d6-261d-4687-bc5a-843e81a341a9",
+          "cc97f22d-d0cb-484a-b7eb-1ce18ace6e52",
+          "ff7a7e35-7595-4ba1-a300-b019d8acfe2b",
+          "60dbb2db-5af8-49d5-ac4d-14bb7f665ed1",
+          "32427c53-a355-41c7-a838-520671e2e01a",
+          "afb694e8-49db-4dd4-9120-82ce6c897ce1",
+          "73e63225-1567-4c18-96a8-fd683fc42637",
+          "3f145c2b-00ea-4493-86f1-a3b0b8d0a4d4",
+          "96b76dc4-2536-4543-89d5-66ef2415ed90",
+          "7dece6de-aa1f-47f9-b5ac-44028a479836"
+        ],
+        "live_counts_referenced_from_coordinator_note": {
+          "note": "18 AMACG roadmap tasks inserted Dec 8 ~13:08 EST per Pax; NOT a live read by WF-LOG",
+          "project_total_rows_live": 229,
+          "tasks_live": 52
+        },
+        "staged_only": true,
+        "triple_check": "two independent checkers per deliverable + Pax final check pending"
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by WF-LOG (W-LOG, continuity logging), Class A, AGIOS workforce. Batch record only: record when the batch record is staged, not as a claim that any deliverable is live.",
+      "source_refs": [
+        "Workforce Batch 1 deliverables WF-01..WF-13 (repo tree + hidden_files)",
+        "Coordinator note: 18 AMACG roadmap tasks inserted live Dec 8 ~13:08 EST (live tasks 52, project total 229 rows)"
+      ],
+      "summary": "Workforce Batch 1 (Dec 8, 2026) produced 13 staged deliverables (WF-01..WF-13). All 13 passed two independent checks, except WF-12 which had one PARTIAL FAIL (missing incident disclosure) that was fixed by WF-12b and re-verified PASS by CK-R. Small fix-ups WF-02b/c (test-count rows) and WF-13b (staleness notes) were re-verified PASS by CK-R. WF-02d (two section 7 rows) is applied and its re-check is running in parallel; it is NOT recorded as verified. All deliverables are staged only: no live Supabase writes, no GitHub pushes, no production changes. The 18 AMACG roadmap tasks staged in continuity_payloads_2026-12-08.json were inserted live Dec 8 ~13:08 EST per the coordinator's note (live tasks 34 -> 52, project total 211 -> 229 rows); that live count is referenced from the coordinator's note, not from a live read by WF-LOG.",
+      "title": "Workforce Batch 1 completed and triple-checked (Dec 8, 2026)",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "576c608c-1a57-4fd8-b3c4-45ddf2d6c950",
+      "event_type": "workforce_fixup_applied",
+      "payload": {
+        "batch": "workforce_batch1_2026-12-08",
+        "deliverable_task_id": "51fa9427-225d-4484-a5ee-06f745181b18",
+        "fixes": "WF-12",
+        "fixup_id": "WF-12b",
+        "original_check": "CK-E PARTIAL FAIL (missing incident disclosure)",
+        "recheck": "CK-R PASS"
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by WF-LOG (W-LOG). Fix-up record: the disclosure was added and the re-check passed.",
+      "source_refs": [
+        "amacg/docs/LMARENA_VALIDATION_2026-12-08.md"
+      ],
+      "summary": "WF-12 received a PARTIAL FAIL from CK-E for a missing incident disclosure. WF-12b added the disclosure to amacg/docs/LMARENA_VALIDATION_2026-12-08.md. Re-check by CK-R recorded PASS.",
+      "title": "WF-12b fix-up applied: incident disclosure added to LMArena validation",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "09a5117e-61ab-4ab2-b9bd-861ef779c8c6",
+      "event_type": "workforce_fixup_applied",
+      "payload": {
+        "batch": "workforce_batch1_2026-12-08",
+        "deliverable_task_id": "950450d2-a713-4cdb-845c-8ec6b01874bd",
+        "fixes": "WF-02",
+        "fixup_id": "WF-02b/c",
+        "recheck": "CK-R PASS"
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by WF-LOG (W-LOG). Fix-up record: test-count rows corrected, re-check passed.",
+      "source_refs": [
+        "amacg/docs/MCP_EDGE_DESIGN_2026-12-08.md"
+      ],
+      "summary": "WF-02b/c applied test-count row fix-ups to amacg/docs/MCP_EDGE_DESIGN_2026-12-08.md. Re-check by CK-R recorded PASS.",
+      "title": "WF-02b/c fix-ups applied: test-count rows in the MCP Edge design",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "d5939747-c5c1-490f-aef3-bd0535cfe255",
+      "event_type": "workforce_fixup_applied",
+      "payload": {
+        "batch": "workforce_batch1_2026-12-08",
+        "deliverable_task_id": "b44946a8-826b-48e5-8efe-1092812896cf",
+        "fixes": "WF-13",
+        "fixup_id": "WF-13b",
+        "recheck": "CK-R PASS"
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by WF-LOG (W-LOG). Fix-up record: staleness notes added, re-check passed.",
+      "source_refs": [
+        "files/IP-001_MASTER_IP_INVENTORY_DRAFT_2026-12-08-v05.md"
+      ],
+      "summary": "WF-13b added staleness notes to the WF-13 IP inventory draft. Re-check by CK-R recorded PASS.",
+      "title": "WF-13b fix-up applied: staleness notes in the IP inventory v0.5",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "42b87787-f5c0-4894-98c6-346b9011b956",
+      "event_type": "workforce_fixup_applied",
+      "payload": {
+        "batch": "workforce_batch1_2026-12-08",
+        "deliverable_task_id": "950450d2-a713-4cdb-845c-8ec6b01874bd",
+        "fixes": "WF-02",
+        "fixup_id": "WF-02d",
+        "follow_on_task_id": "5b39ca65-6b48-4899-be8d-3c5de8ba02e0",
+        "recheck": "PENDING \u2014 running in parallel; NOT verified"
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by WF-LOG (W-LOG). Fix-up application record only: re-check pending, NOT verified.",
+      "source_refs": [
+        "amacg/docs/MCP_EDGE_DESIGN_2026-12-08.md"
+      ],
+      "summary": "WF-02d applied two section 7 rows to amacg/docs/MCP_EDGE_DESIGN_2026-12-08.md. The re-check is running in parallel and has NOT completed. This event records the application only; WF-02d is NOT verified and must not be recorded as verified until the re-check result lands.",
+      "title": "WF-02d fix-up applied: two section 7 rows in the MCP Edge design (re-check PENDING)",
+      "workstream_id": "WORKFORCE"
+    }
+  ],
+  "file": "workforce_batch1_2026-12-08.json",
+  "generated": "2026-12-08",
+  "generated_by": "WF-LOG (W-LOG, continuity logging), Class A, AGIOS workforce",
+  "hash_rule": "previous_event_hash and event_hash are the explicit string TO_BE_COMPUTED_AT_INSERT on every event row. Hashes are computed at insert time from the live chain, never pre-filled. No historical hashes are fabricated in this file.",
+  "purpose": "STAGED payloads for Workforce Batch 1 (Dec 8, 2026): 13 triple-checked deliverables plus the follow-on work the checks surfaced. NOT INSERTED ANYWHERE. The parent agent (Pax) handles uploading to Supabase project AGIOS-CONTINUITY-CORE (fvdwdwpdlmicqdrxmijd), agios schema, with owner approval.",
+  "reconciliation_2026-12-08": {
+    "changes_applied": [
+      "tasks.priority: integers 100/50/25, same scale as continuity_payloads_2026-12-08.json (live anchor priority 100 on task e78eb9cb).",
+      "tasks.build_level: null on every task (live anchor is text 'service'; no staged build_level claimed).",
+      "tasks.acceptance_criteria: flat array of strings (live convention).",
+      "tasks.evidence: [] on every task (live convention).",
+      "WF-02d recorded as a staged task with status planned, pending re-check \u2014 NOT as verified.",
+      "The 7 milestone events from continuity_payloads_2026-12-08.json are NOT included here (still NOT-READY).",
+      "Live counts 52 tasks / 229 rows are referenced from the coordinator's note only, labeled as such."
+    ],
+    "pre_upload_checks": [
+      "Read information_schema for agios.tasks: confirm priority is integer, build_level is text, created_at/updated_at have defaults or set them at insert, execution_lane is free text.",
+      "Read all live task titles (52 after the Dec 8 ~13:08 insert): confirm no staged title duplicates a live one.",
+      "Confirm staged task and event uuids do not collide with live uuids (expected: none; all uuids in this file were freshly generated Dec 8).",
+      "Confirm staged task uuids do not collide with the 18 uuids in continuity_payloads_2026-12-08.json.",
+      "Upload tasks in file order (verified topological: every parent_task_id / depends_on entry precedes its user).",
+      "Do NOT mark the WF-02d task verified until its re-check result lands.",
+      "Do NOT upload any milestone event from continuity_payloads_2026-12-08.json with this batch."
+    ],
+    "reconciled_by": "WF-LOG (W-LOG), 2026-12-08",
+    "report": "~/workspace/goals/agios-v1-core-build/hidden_files/WORKFORCE_BATCH1_BACKUP_2026-12-08.md",
+    "verdict": "TASKS: STAGED (uploadable once pre-upload checks pass; WF-02d task stays planned until its re-check lands). EVENTS: STAGED (batch + fix-up records only; no milestone events; hash construction undecided \u2014 see hash-chain policy proposal in AMACG_RECONCILIATION_2026-12-08.md). NOTHING IN THIS FILE IS LIVE."
+  },
+  "source_document": "Workforce Batch 1 deliverables WF-01..WF-13 in ~/workspace/github-apex-core/ and ~/workspace/goals/agios-v1-core-build/hidden_files/ (see per-task deliverable_files).",
+  "tasks": [
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist in the repo tree at amacg/http_adapter.py and amacg/tests/test_http_adapter.py",
+        "amacg test suite reports 216/216 at the time of the batch (re-run before relying on the count)",
+        "Both independent checkers recorded PASS; CK-A findings are recorded in the check record, not silently dropped",
+        "Verifies: task row + deliverable files read back after insert; no live gateway change claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers; CK-A recorded 5 findings)",
+        "checker_ids": [
+          "CK-A",
+          "CK-B"
+        ],
+        "deliverable_files": [
+          "amacg/http_adapter.py",
+          "amacg/tests/test_http_adapter.py"
+        ],
+        "test_counts": "40 new tests; amacg suite 216/216",
+        "worker_id": "WF-01",
+        "worker_role": "workforce agent (HTTP adapter)"
+      },
+      "objective": "Record the staged WF-01 deliverable: amacg/http_adapter.py plus amacg/tests/test_http_adapter.py (40 new tests; amacg suite 216/216). The adapter is staged code in the repo tree; it is NOT live on Supabase and NOT pushed. Upload of this task row is the continuity record of the deliverable, not an execution of it.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "efa5e3da-542e-45d4-92ed-2fd123f87cf1",
+      "title": "WF-01 HTTP adapter for the AMACG gateway",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable file exists at amacg/docs/MCP_EDGE_DESIGN_2026-12-08.md (471 lines)",
+        "Design states 11 tools, A1-A9 approvals, and the G1-G12 gate",
+        "Both independent checkers recorded PASS",
+        "Verifies: task row + design file read back after insert; no deployed Edge Function claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-C",
+          "CK-D"
+        ],
+        "deliverable_files": [
+          "amacg/docs/MCP_EDGE_DESIGN_2026-12-08.md"
+        ],
+        "design_scope": "11 tools; A1-A9 approvals; G1-G12 gate",
+        "worker_id": "WF-02",
+        "worker_role": "workforce agent (MCP Edge design)"
+      },
+      "objective": "Record the staged WF-02 deliverable: amacg/docs/MCP_EDGE_DESIGN_2026-12-08.md (471 lines; 11 tools; A1-A9 approvals; G1-G12 gate). Design document only; no Edge Function deployed, no production change.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "950450d2-a713-4cdb-845c-8ec6b01874bd",
+      "title": "WF-02 MCP Edge design for the AMACG gateway",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at amacg/docs/SECURITY_REVIEW_2026-12-08.md, amacg/gateway/scope_enforcement.py, amacg/tests/test_scope_enforcement.py",
+        "Findings H1-H3, M1-M6, L1-L4 are recorded in the review document",
+        "Both independent checkers recorded PASS",
+        "Verifies: task row + review and code files read back after insert; open findings tracked as follow-on tasks, not claimed resolved"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-C",
+          "CK-E"
+        ],
+        "deliverable_files": [
+          "amacg/docs/SECURITY_REVIEW_2026-12-08.md",
+          "amacg/gateway/scope_enforcement.py",
+          "amacg/tests/test_scope_enforcement.py"
+        ],
+        "findings": "H1-H3 / M1-M6 / L1-L4",
+        "worker_id": "WF-03",
+        "worker_role": "workforce agent (security review)"
+      },
+      "objective": "Record the staged WF-03 deliverable: amacg/docs/SECURITY_REVIEW_2026-12-08.md plus amacg/gateway/scope_enforcement.py and amacg/tests/test_scope_enforcement.py (31 tests; findings H1-H3 / M1-M6 / L1-L4). Findings are recorded as open follow-ons (see FO-H2, FO-H1, FO-M1); they are NOT claimed fixed by this task.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "a25624dd-a746-4d71-85b1-1801f02f69fd",
+      "title": "WF-03 Security review and scope-enforcement module",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at router-cascade/outcome_collection.py and router-cascade/tests/test_outcome_collection.py",
+        "router-cascade suite reports 52/52 at the time of the batch (re-run before relying on the count)",
+        "Calibration gate state is recorded as 0/30 UNCALIBRATED, not as met",
+        "Verifies: task row + harness files read back after insert; no calibration claim made"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "routing",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-D",
+          "CK-F"
+        ],
+        "deliverable_files": [
+          "router-cascade/outcome_collection.py",
+          "router-cascade/tests/test_outcome_collection.py"
+        ],
+        "test_counts": "19 new tests; suite 52/52; gate 0/30 UNCALIBRATED",
+        "worker_id": "WF-04",
+        "worker_role": "workforce agent (outcome collection)"
+      },
+      "objective": "Record the staged WF-04 deliverable: router-cascade/outcome_collection.py plus router-cascade/tests/test_outcome_collection.py (19 tests; suite 52/52; calibration gate 0/30 UNCALIBRATED). The harness collects outcomes; it does NOT claim calibration is met.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "f0b23082-0e60-4da8-a63b-fbd5371366e8",
+      "title": "WF-04 Outcome-collection harness for router-cascade calibration",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable file exists at hidden_files/TRILADDERAL_DEFINITION_OPTIONS_2026-12-08.md (12 families)",
+        "Recommendations in the document are marked draft only; no adoption is claimed",
+        "Both independent checkers recorded PASS",
+        "Verifies: task row + options file read back after insert; no Tri-Ladderal ruling claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "research",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-A",
+          "CK-E"
+        ],
+        "deliverable_files": [
+          "hidden_files/TRILADDERAL_DEFINITION_OPTIONS_2026-12-08.md"
+        ],
+        "scope": "12 families; draft recommendations only",
+        "worker_id": "WF-05",
+        "worker_role": "workforce agent (Tri-Ladderal options)"
+      },
+      "objective": "Record the staged WF-05 deliverable: hidden_files/TRILADDERAL_DEFINITION_OPTIONS_2026-12-08.md (about 54 KB; 12 families; draft recommendations only). Options document; no definition adopted, no ruling claimed.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "b51f85e8-ef33-4155-8128-b419174b8104",
+      "title": "WF-05 Tri-Ladderal definition options (draft recommendations only)",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable file exists at hidden_files/ACLS_MECHANISM_OPTIONS_2026-12-08.md (6 options)",
+        "Options are marked draft only; no ACLS mechanism adoption is claimed",
+        "Both independent checkers recorded PASS",
+        "Verifies: task row + options file read back after insert; no ACLS decision claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "research",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-B",
+          "CK-F"
+        ],
+        "deliverable_files": [
+          "hidden_files/ACLS_MECHANISM_OPTIONS_2026-12-08.md"
+        ],
+        "scope": "6 options; draft only",
+        "worker_id": "WF-06",
+        "worker_role": "workforce agent (ACLS options)"
+      },
+      "objective": "Record the staged WF-06 deliverable: hidden_files/ACLS_MECHANISM_OPTIONS_2026-12-08.md (220 lines; 6 options; draft only). Options document; no mechanism adopted.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "5e6acc7e-7150-49e6-8329-638c9deac8df",
+      "title": "WF-06 ACLS mechanism options (draft only)",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at dual-db/dedup.py and dual-db/tests/test_dedup.py",
+        "dual-db suite reports 105/105 at the time of the batch (re-run before relying on the count)",
+        "Sample run recorded as 95 unique / 10 duplicate pairs",
+        "Verifies: task row + dedup files read back after insert; no production dedup run claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "corpus",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-C",
+          "CK-F"
+        ],
+        "deliverable_files": [
+          "dual-db/dedup.py",
+          "dual-db/tests/test_dedup.py"
+        ],
+        "test_counts": "29 tests; suite 105/105; sample 95 unique / 10 dup pairs",
+        "worker_id": "WF-07",
+        "worker_role": "workforce agent (dedup tool)"
+      },
+      "objective": "Record the staged WF-07 deliverable: dual-db/dedup.py plus dual-db/tests/test_dedup.py (29 tests; suite 105/105; sample run 95 unique / 10 duplicate pairs). Tool code only; the Batch 3 dedup run is a separate follow-on task (FO-BATCH3), not claimed done here.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "94f46e3c-fa6f-4f98-9e66-1a4d2e9c9b37",
+      "title": "WF-07 Dedup tool for the dual database",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable file exists at hidden_files/OCR_OPTIONS_2026-12-08.md",
+        "Document records 11 failed PDFs as 7 documents, 5 recoverable via pdftotext, Tesseract 5.3.4 present",
+        "Both independent checkers recorded PASS",
+        "Verifies: task row + options file read back after insert; no OCR recovery claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "corpus",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-D",
+          "CK-F"
+        ],
+        "deliverable_files": [
+          "hidden_files/OCR_OPTIONS_2026-12-08.md"
+        ],
+        "scope": "11 failed PDFs = 7 documents; 5 recoverable via pdftotext; Tesseract 5.3.4 present",
+        "worker_id": "WF-08",
+        "worker_role": "workforce agent (OCR options)"
+      },
+      "objective": "Record the staged WF-08 deliverable: hidden_files/OCR_OPTIONS_2026-12-08.md. The 11 failed PDFs are 7 documents; 5 are recoverable via pdftotext; Tesseract 5.3.4 is present. Options document; no OCR recovery run is claimed done here (see FO-OCR).",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "a6084f89-edf6-41ea-8c39-c623be01589f",
+      "title": "WF-08 OCR options for the 11 failed PDFs (7 documents)",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at extractor/footer_strip.py and extractor/tests/test_footer_strip.py",
+        "extractor suite reports 67/67 at the time of the batch (re-run before relying on the count)",
+        "Sample run recorded as 491/500 footers stripped",
+        "Verifies: task row + footer-strip files read back after insert; no cleanup run over stored atoms claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "corpus",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-A",
+          "CK-E"
+        ],
+        "deliverable_files": [
+          "extractor/footer_strip.py",
+          "extractor/tests/test_footer_strip.py"
+        ],
+        "test_counts": "31 tests; suite 67/67; sample 491/500",
+        "worker_id": "WF-09",
+        "worker_role": "workforce agent (footer strip)"
+      },
+      "objective": "Record the staged WF-09 deliverable: extractor/footer_strip.py plus extractor/tests/test_footer_strip.py (31 tests; suite 67/67; sample 491/500 stripped). Tool code only; the cleanup run over the 4,568 stored ChatGPT atoms is a separate follow-on task (FO-FOOTER), not claimed done here.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "43104e93-5636-4e45-9912-97a9280e13ab",
+      "title": "WF-09 Footer-strip for the extractor",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable file exists at one-store/CUTOVER_READINESS_2026-12-08.md (387 lines)",
+        "Checks C-1..C-10 recorded as passing in both states; F2 cycle found and pin design recorded",
+        "Both independent checkers recorded PASS",
+        "Cutover NOT executed: staged store hash unchanged through the batch",
+        "Verifies: task row + readiness file read back after insert; no cutover execution claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-G",
+          "CK-H"
+        ],
+        "deliverable_files": [
+          "one-store/CUTOVER_READINESS_2026-12-08.md"
+        ],
+        "scope": "C-1..C-10 all pass both states; F2 cycle found; pin design",
+        "worker_id": "WF-10",
+        "worker_role": "workforce agent (cutover readiness)"
+      },
+      "objective": "Record the staged WF-10 deliverable: one-store/CUTOVER_READINESS_2026-12-08.md (387 lines; checks C-1..C-10 all pass in both states; F2 cycle found; pin design included). Assessment only; cutover was NOT executed against the staged store (staged agios_store.db sha256 6c06d055...ad4f unchanged through the batch). The execution decision is a separate follow-on task (FO-CUTOVER).",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "b0f3a154-a314-47f4-8943-964efb626081",
+      "title": "WF-10 One-store cutover readiness assessment",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at bootstrap/asset_loop.py and bootstrap/tests/test_asset_loop.py",
+        "Test counts recorded as bootstrap 34/34 and assets 40/40 at the time of the batch",
+        "Human gate is retained in the loop design",
+        "Both independent checkers recorded PASS",
+        "Verifies: task row + loop files read back after insert; no gate bypass claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "workforce",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-B",
+          "CK-D"
+        ],
+        "deliverable_files": [
+          "bootstrap/asset_loop.py",
+          "bootstrap/tests/test_asset_loop.py"
+        ],
+        "test_counts": "16 tests; bootstrap 34/34, assets 40/40; human gate",
+        "worker_id": "WF-11",
+        "worker_role": "workforce agent (bootstrap / asset loop)"
+      },
+      "objective": "Record the staged WF-11 deliverable: bootstrap/asset_loop.py plus bootstrap/tests/test_asset_loop.py (16 tests; bootstrap 34/34, assets 40/40; human gate retained). Loop code only; no autonomous activation without the human gate is claimed.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "a62159ed-b031-4a72-aa6e-0ece2a25b2cd",
+      "title": "WF-11 Bootstrap and asset-activation loop",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable file exists at amacg/docs/LMARENA_VALIDATION_2026-12-08.md",
+        "Document records no official API/MCP, rebrand to Arena, Agent Mode inbound",
+        "Incident disclosure is present in the document (WF-12b fix-up)",
+        "CK-R re-check recorded PASS after the fix-up",
+        "Verifies: task row + validation file read back after insert; PARTIAL FAIL history preserved, not erased"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "research",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_history": "CK-B PASS, CK-E PARTIAL FAIL (missing incident disclosure), WF-12b fix-up, CK-R re-check PASS",
+        "check_outcome": "PASS after fix-up (CK-E PARTIAL FAIL on missing incident disclosure; WF-12b added disclosure; CK-R re-check PASS)",
+        "checker_ids": [
+          "CK-B",
+          "CK-E",
+          "CK-R"
+        ],
+        "deliverable_files": [
+          "amacg/docs/LMARENA_VALIDATION_2026-12-08.md"
+        ],
+        "worker_id": "WF-12",
+        "worker_role": "workforce agent (LMArena validation)"
+      },
+      "objective": "Record the staged WF-12 deliverable: amacg/docs/LMARENA_VALIDATION_2026-12-08.md. Finding: no official API/MCP exists; the service rebranded to Arena; Agent Mode is inbound-only. The original submission had a PARTIAL FAIL (missing incident disclosure); fix-up WF-12b added the disclosure and re-check CK-R recorded PASS. This task records the corrected deliverable.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "51fa9427-225d-4484-a5ee-06f745181b18",
+      "title": "WF-12 LMArena validation (no official API/MCP; rebrand to Arena)",
+      "workstream_id": "INTERNAL_ASSETS"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at files/IP-001_MASTER_IP_INVENTORY_DRAFT_2026-12-08-v05.md and files/MONEY_ROUTES_STATUS_2026-12-08.md",
+        "P06/M14 label fix is applied in the v0.5 draft; P07 is recorded as still open",
+        "No invented valuations appear in the draft",
+        "Both independent checkers recorded PASS",
+        "Verifies: task row + inventory files read back after insert; no valuation or sale claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "research",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-A",
+          "CK-C"
+        ],
+        "deliverable_files": [
+          "files/IP-001_MASTER_IP_INVENTORY_DRAFT_2026-12-08-v05.md",
+          "files/MONEY_ROUTES_STATUS_2026-12-08.md"
+        ],
+        "scope": "P06/M14 fix; P07 open; no invented valuations",
+        "worker_id": "WF-13",
+        "worker_role": "workforce agent (IP inventory v0.5)"
+      },
+      "objective": "Record the staged WF-13 deliverable: files/IP-001_MASTER_IP_INVENTORY_DRAFT_2026-12-08-v05.md plus files/MONEY_ROUTES_STATUS_2026-12-08.md (P06/M14 label fix applied; P07 still open; no invented valuations). Draft inventory only; no valuation or sale is claimed.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "b44946a8-826b-48e5-8efe-1092812896cf",
+      "title": "WF-13 IP inventory v0.5 and money-routes status",
+      "workstream_id": "INTERNAL_ASSETS"
+    },
+    {
+      "acceptance_criteria": [
+        "WF-02d rows are present in amacg/docs/MCP_EDGE_DESIGN_2026-12-08.md",
+        "Independent re-check result is recorded (PASS or FAIL with findings)",
+        "WF-02d is not marked verified before the re-check result lands",
+        "Verifies: re-check record read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "950450d2-a713-4cdb-845c-8ec6b01874bd"
+      ],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "PENDING \u2014 re-check running in parallel; NOT verified",
+        "checker_ids": [
+          "CK-R"
+        ],
+        "fixup_id": "WF-02d",
+        "follow_on_of": "WF-02",
+        "status_note": "Applied, re-check pending; NOT verified",
+        "worker_id": "WF-02",
+        "worker_role": "workforce agent (MCP Edge design)"
+      },
+      "objective": "WF-02d applied two section 7 rows to amacg/docs/MCP_EDGE_DESIGN_2026-12-08.md after the WF-02 checks. The re-check is running in parallel and has NOT completed. This task is staged as planned, pending re-check. Do NOT record WF-02d as verified anywhere until the re-check result lands.",
+      "parent_task_id": "950450d2-a713-4cdb-845c-8ec6b01874bd",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "5b39ca65-6b48-4899-be8d-3c5de8ba02e0",
+      "title": "WF-02d re-check: two section 7 rows in the MCP Edge design",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "scope_enforcement.py is invoked on the gateway request paths it is meant to gate",
+        "An out-of-scope request is refused by the wired check (test evidence)",
+        "Existing amacg tests still pass after wiring",
+        "Verifies: code + tests read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "a25624dd-a746-4d71-85b1-1801f02f69fd"
+      ],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 follow-on work surfaced by WF-03, no checker assigned yet",
+        "checker_ids": [],
+        "finding": "H2",
+        "follow_on_of": "WF-03",
+        "worker_id": "WF-03",
+        "worker_role": "workforce agent (security follow-on)"
+      },
+      "objective": "Implement finding H2 from the WF-03 security review: wire amacg/gateway/scope_enforcement.py into the gateway request paths so scope checks actually gate requests. Staged as planned follow-on work; not claimed done.",
+      "parent_task_id": "a25624dd-a746-4d71-85b1-1801f02f69fd",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "38b502d6-261d-4687-bc5a-843e81a341a9",
+      "title": "Scope wiring H2: wire scope enforcement into the gateway paths",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Registry key columns and kind handling match the H1 finding in the security review",
+        "Registry tests cover the new key/kind behavior",
+        "Existing amacg tests still pass after the change",
+        "Verifies: code + tests read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "a25624dd-a746-4d71-85b1-1801f02f69fd"
+      ],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 follow-on work surfaced by WF-03, no checker assigned yet",
+        "checker_ids": [],
+        "finding": "H1",
+        "follow_on_of": "WF-03",
+        "worker_id": "WF-03",
+        "worker_role": "workforce agent (security follow-on)"
+      },
+      "objective": "Implement finding H1 from the WF-03 security review: registry key columns and kind handling in the gateway registry. Staged as planned follow-on work; not claimed done.",
+      "parent_task_id": "a25624dd-a746-4d71-85b1-1801f02f69fd",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "cc97f22d-d0cb-484a-b7eb-1ce18ace6e52",
+      "title": "Registry key columns and kind (H1): scope registry hardening",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Audit writes are atomic: a failed audit write leaves no partial record",
+        "Test evidence covers the failure path, not only the happy path",
+        "Existing amacg tests still pass after the change",
+        "Verifies: code + tests read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "a25624dd-a746-4d71-85b1-1801f02f69fd"
+      ],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 follow-on work surfaced by WF-03, no checker assigned yet",
+        "checker_ids": [],
+        "finding": "M1",
+        "follow_on_of": "WF-03",
+        "worker_id": "WF-03",
+        "worker_role": "workforce agent (security follow-on)"
+      },
+      "objective": "Implement finding M1 from the WF-03 security review: audit writes in the gateway must be atomic (no partial audit records). Staged as planned follow-on work; not claimed done.",
+      "parent_task_id": "a25624dd-a746-4d71-85b1-1801f02f69fd",
+      "priority": 50,
+      "status": "planned",
+      "task_id": "ff7a7e35-7595-4ba1-a300-b019d8acfe2b",
+      "title": "Audit atomicity M1: make gateway audit writes atomic",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Pin implementation matches the f2-2.0 pin design in CUTOVER_READINESS_2026-12-08.md",
+        "A test demonstrates the pin catching the F2 cycle",
+        "Cutover remains unexecuted against the staged store",
+        "Verifies: code + tests read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "b0f3a154-a314-47f4-8943-964efb626081"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 follow-on work surfaced by WF-10, no checker assigned yet",
+        "checker_ids": [],
+        "finding": "F2",
+        "follow_on_of": "WF-10",
+        "pin_version": "f2-2.0",
+        "worker_id": "WF-10",
+        "worker_role": "workforce agent (cutover follow-on)"
+      },
+      "objective": "Implement the pin design from WF-10 for the F2 cycle (f2-2.0): pin the cycle so the one-store cutover cannot proceed through it uncaught. Staged as planned follow-on work; cutover itself remains unexecuted until the owner decides (FO-CUTOVER).",
+      "parent_task_id": "b0f3a154-a314-47f4-8943-964efb626081",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "60dbb2db-5af8-49d5-ac4d-14bb7f665ed1",
+      "title": "F2 pin implementation (f2-2.0): pin the F2 cycle found by WF-10",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "File-level content-hash dedup runs before Batch 3 ingest",
+        "Batch 3 run reports per-file ok/partial/failed with 0 duplicate atoms stored",
+        "Dedup counts are recorded (unique vs duplicate pairs)",
+        "Verifies: run report read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "94f46e3c-fa6f-4f98-9e66-1a4d2e9c9b37"
+      ],
+      "evidence": [],
+      "execution_lane": "corpus",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 follow-on run, no checker assigned yet",
+        "checker_ids": [],
+        "follow_on_of": "WF-07",
+        "note": "Batch 2 set ~half duplicate content; dedup first",
+        "worker_id": "WF-07",
+        "worker_role": "workforce agent (corpus follow-on)"
+      },
+      "objective": "Run the Batch 3 ingest with file-level content-hash dedup first, using dual-db/dedup.py (WF-07). Batch 2 was about half duplicate content, so dedup must precede the Batch 3 run. Staged as planned follow-on work; no Batch 3 run is claimed done here.",
+      "parent_task_id": "94f46e3c-fa6f-4f98-9e66-1a4d2e9c9b37",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "32427c53-a355-41c7-a838-520671e2e01a",
+      "title": "Batch 3 dedup run using the WF-07 dedup tool",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Footer-strip run completes over the 4,568 stored ChatGPT atoms",
+        "Run reports stripped/unchanged counts and leaves atom ids and content hashes consistent",
+        "No atom is deleted or re-keyed by the run",
+        "Verifies: run report read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "43104e93-5636-4e45-9912-97a9280e13ab"
+      ],
+      "evidence": [],
+      "execution_lane": "corpus",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 follow-on run, no checker assigned yet",
+        "checker_ids": [],
+        "follow_on_of": "WF-09",
+        "scope": "4,568 stored ChatGPT atoms; footer in 97.7%",
+        "worker_id": "WF-09",
+        "worker_role": "workforce agent (corpus follow-on)"
+      },
+      "objective": "Run extractor/footer_strip.py (WF-09) over the 4,568 stored ChatGPT atoms to strip print footers (present in 97.7% of atoms per the Dec 7 run record). Staged as planned follow-on work; the cleanup run is NOT claimed done here.",
+      "parent_task_id": "43104e93-5636-4e45-9912-97a9280e13ab",
+      "priority": 50,
+      "status": "planned",
+      "task_id": "afb694e8-49db-4dd4-9120-82ce6c897ce1",
+      "title": "Footer-strip cleanup run over the 4,568 stored ChatGPT atoms",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "The 5 text-layer PDFs are recovered via pdftotext and yield atoms",
+        "Recovered atoms carry provenance naming the source PDF and the recovery method",
+        "The remaining scanned/image-only PDFs are left for the separate OCR decision, not silently skipped",
+        "Verifies: recovered atoms + report read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "a6084f89-edf6-41ea-8c39-c623be01589f"
+      ],
+      "evidence": [],
+      "execution_lane": "corpus",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 follow-on run, no checker assigned yet",
+        "checker_ids": [],
+        "follow_on_of": "WF-08",
+        "scope": "5 text-layer PDFs of 11 failed / 7 documents",
+        "worker_id": "WF-08",
+        "worker_role": "workforce agent (corpus follow-on)"
+      },
+      "objective": "Recover the 5 text-layer PDFs (of the 11 failed PDFs / 7 documents identified by WF-08) via pdftotext, per hidden_files/OCR_OPTIONS_2026-12-08.md. The remaining failed PDFs are scanned/image-only and await a separate OCR decision. Staged as planned follow-on work; no recovery is claimed done here.",
+      "parent_task_id": "a6084f89-edf6-41ea-8c39-c623be01589f",
+      "priority": 50,
+      "status": "planned",
+      "task_id": "73e63225-1567-4c18-96a8-fd683fc42637",
+      "title": "OCR recovery of the 5 text-layer PDFs from the 11 failed",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Owner decision on cutover execution is recorded with its basis",
+        "F2 pin (f2-2.0) is in place before any execution is approved",
+        "If approved, execution is a separate recorded run; if declined, the decline and reason are recorded",
+        "Verifies: decision record read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "b0f3a154-a314-47f4-8943-964efb626081",
+        "60dbb2db-5af8-49d5-ac4d-14bb7f665ed1"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 owner decision pending, no checker assigned yet",
+        "checker_ids": [],
+        "decision_owner": "Roger Saucier",
+        "follow_on_of": "WF-10",
+        "worker_id": "WF-10",
+        "worker_role": "workforce agent (cutover follow-on)"
+      },
+      "objective": "Owner decision on whether to execute the one-store cutover assessed by WF-10. This task records the decision and its basis only; no cutover is executed by staging this task, and no cutover is executed without the owner's specific approval. Depends on the F2 pin (FO-F2) being in place first.",
+      "parent_task_id": "b0f3a154-a314-47f4-8943-964efb626081",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "3f145c2b-00ea-4493-86f1-a3b0b8d0a4d4",
+      "title": "Cutover execution decision (owner decision, not a build step)",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "router-cascade README states the measured suite count 52/52",
+        "extractor README states the measured suite count 67/67",
+        "Counts are verified by re-running both suites before the fix is claimed done",
+        "Verifies: README lines read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "f0b23082-0e60-4da8-a63b-fbd5371366e8",
+        "43104e93-5636-4e45-9912-97a9280e13ab"
+      ],
+      "evidence": [],
+      "execution_lane": "routing",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 follow-on docs fix, no checker assigned yet",
+        "checker_ids": [],
+        "follow_on_of": "WF-04 + WF-09",
+        "scope": "README test counts only",
+        "worker_id": "WF-04",
+        "worker_role": "workforce agent (docs follow-on)"
+      },
+      "objective": "Fix the stale test-count lines in the router-cascade README (52/52) and the extractor README (67/67) to match the WF-04 and WF-09 measured suites. Docs-only fix; no code change. Staged as planned follow-on work.",
+      "parent_task_id": null,
+      "priority": 25,
+      "status": "planned",
+      "task_id": "96b76dc4-2536-4543-89d5-66ef2415ed90",
+      "title": "README count fixes: router-cascade 52/52 and extractor 67/67",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "amacg README lists the Batch 1 modules and their test counts as measured",
+        "No module is listed that does not exist in the tree; no count is stated without a run behind it",
+        "Verifies: README read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "efa5e3da-542e-45d4-92ed-2fd123f87cf1",
+        "950450d2-a713-4cdb-845c-8ec6b01874bd",
+        "a25624dd-a746-4d71-85b1-1801f02f69fd",
+        "51fa9427-225d-4484-a5ee-06f745181b18"
+      ],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "batch": "workforce_batch1_2026-12-08",
+        "check_outcome": "NOT CHECKED \u2014 follow-on docs fix, no checker assigned yet",
+        "checker_ids": [],
+        "follow_on_of": "WF-01 + WF-02 + WF-03 + WF-12",
+        "scope": "amacg README only",
+        "worker_id": "WF-01",
+        "worker_role": "workforce agent (docs follow-on)"
+      },
+      "objective": "Refresh amacg/README.md to cover the Batch 1 additions (HTTP adapter WF-01, MCP Edge design WF-02, scope enforcement WF-03, LMArena validation WF-12) with correct module inventory and test counts. Docs-only fix. Staged as planned follow-on work.",
+      "parent_task_id": null,
+      "priority": 25,
+      "status": "planned",
+      "task_id": "7dece6de-aa1f-47f9-b5ac-44028a479836",
+      "title": "amacg README refresh to cover the Batch 1 gateway additions",
+      "workstream_id": "CONTINUITY"
+    }
+  ]
+}

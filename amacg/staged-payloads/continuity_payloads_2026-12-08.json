@@ -1,0 +1,723 @@
+{
+  "assignment_anchor": {
+    "continuity_event_97": "6746a6bb-4598-46c2-8855-578f1d74e271",
+    "task": "e78eb9cb-a875-4d37-8e44-90c0b6cea660",
+    "retrieved": "2026-12-08 11:45 EST snapshot (browser re-review of AGIOS-CONTINUITY-CORE)",
+    "note": "Anchor IDs verified live Dec 8, 2026. Event 97 (OWNER_IMPLEMENTATION_HANDOFF, seq 97) links to the task; the task was created 7s BEFORE event 97, so the link is event -> task only. Live head at retrieval: sequence_no 98 (event 98, operating directive v2.0 registered). Live row counts at retrieval: workstreams 8, tasks 34, events 95, checkpoints 24, sources 9, artifacts 41 (211 total).",
+    "live_head_sequence_no": 98,
+    "live_row_counts": {
+      "workstreams": 8,
+      "tasks": 34,
+      "continuity_events": 95,
+      "continuity_checkpoints": 24,
+      "source_registry": 9,
+      "artifact_registry": 41,
+      "total": 211
+    }
+  },
+  "continuity_events": [
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "3026edad-58eb-4bc7-b431-1f63c063522a",
+      "event_type": "phase_milestone",
+      "payload": {
+        "exit_criteria": "Approved agent appends an event and claims a task through the gateway; chain verifies end to end; RLS still denies everything except the approved gateway path.",
+        "phase": 0,
+        "phase_name": "AMACG foundation",
+        "roadmap_ref": "R-01",
+        "task_ids": [
+          "780028cd-d67e-4bc9-a92f-9197924d1020",
+          "2feefa8e-729d-4cfe-b80b-e3649d290bd6",
+          "3e95cbd3-315f-45bb-8a76-0b40ff59bee4",
+          "d17295bd-ad7d-4103-a589-aa9a39f5129b",
+          "9207b0a2-018b-48f2-8c6f-3727429de511"
+        ]
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by Pax (AMACG roadmap worker). Milestone event: record only when the exit criteria are actually met, not at staging time.",
+      "source_refs": [
+        "REPLACEMENT_ROADMAP_2026-12-08.md Phase 0"
+      ],
+      "summary": "AMACG gateway foundation (auth/service-role bridge, event-append, task claim/complete, read/query, audit + provenance verification) is live on AGIOS-CONTINUITY-CORE with owner-approved RLS/auth changes only, and the hash chain verifies end to end.",
+      "title": "AMACG Phase 0 milestone: gateway foundation live",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "146c7654-beb2-4b0e-ae0e-6b5116ddb944",
+      "event_type": "phase_milestone",
+      "payload": {
+        "exit_criteria": "Local one-store ingest appears in Supabase via the gateway with identical ids/hashes; mirror resumes without duplication after an outage; backups exist for Supabase.",
+        "phase": 1,
+        "phase_name": "Continuity and memory",
+        "roadmap_ref": "R-08",
+        "task_ids": [
+          "29ad56f5-ae18-4305-907b-553ae4439a0c",
+          "bc34c727-7b4c-40ec-8f23-75eb441809d6"
+        ]
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by Pax (AMACG roadmap worker). Milestone event: record only when the exit criteria are actually met, not at staging time.",
+      "source_refs": [
+        "REPLACEMENT_ROADMAP_2026-12-08.md Phase 1"
+      ],
+      "summary": "One-store to Supabase mirror and handoff-core ledger sync are running; shared continuity survives the loss of any single AI asset. Supabase backups configured (owner-approved).",
+      "title": "AMACG Phase 1 milestone: continuity and memory shared",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "18f12ed6-6356-4937-bbe7-2c83c4f33d38",
+      "event_type": "phase_milestone",
+      "payload": {
+        "exit_criteria": "Full-remainder ingest complete with per-file reporting and 0 duplicates; legacy canonical state chosen by stated criteria; local search answers a fixed build-question set.",
+        "phase": 2,
+        "phase_name": "Corpus pipeline at scale",
+        "roadmap_ref": "R-02",
+        "task_ids": [
+          "d48b11d4-c72e-4811-818a-a04a74494eb3",
+          "2acae05b-4a8a-4dde-b05e-92f36c589f56",
+          "73bf11c8-3a5c-4d78-904c-dbf41d745eac"
+        ]
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by Pax (AMACG roadmap worker). Milestone event: record only when the exit criteria are actually met, not at staging time.",
+      "source_refs": [
+        "REPLACEMENT_ROADMAP_2026-12-08.md Phase 2"
+      ],
+      "summary": "Batch 0 ingest-cost fixes landed; the unprocessed remainder is canonically ingested with 0 duplicate atoms; legacy importers resolve C-673/C-199; local FTS5 + graph search replaces NotebookLM/Drive search for build work.",
+      "title": "AMACG Phase 2 milestone: corpus pipeline at scale",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "50e3cc11-314b-4afd-8ca8-c1f87ae3d077",
+      "event_type": "phase_milestone",
+      "payload": {
+        "exit_criteria": "30 checked outcomes recorded; calibrator ran under all ten gates; real cascade candidates route end to end; a worker completes a gateway task with a recorded outcome.",
+        "phase": 3,
+        "phase_name": "Routing and orchestration",
+        "roadmap_ref": "R-01",
+        "task_ids": [
+          "db8ddc2d-62f2-4f6a-9483-53d4429476e3",
+          "1d629bda-a0a8-46ea-926e-c74ad877bafd",
+          "de8e8de1-55bc-4e59-9cc3-d0b86bc65154"
+        ]
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by Pax (AMACG roadmap worker). Milestone event: record only when the exit criteria are actually met, not at staging time.",
+      "source_refs": [
+        "REPLACEMENT_ROADMAP_2026-12-08.md Phase 3"
+      ],
+      "summary": "30-outcome calibration gate met with a bounded update or REVIEW proposal; cascade runs real candidates with measured cost; the first AGIOS-owned worker claims and completes gateway tasks under approval discipline.",
+      "title": "AMACG Phase 3 milestone: routing and orchestration internalized",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "65a0ca15-df13-42cd-b52f-af0a245c8c01",
+      "event_type": "phase_milestone",
+      "payload": {
+        "exit_criteria": "One full RRE run, one gateway simulation run, and graph queries all landed in shared continuity and read back with provenance.",
+        "phase": 4,
+        "phase_name": "Research and planning",
+        "roadmap_ref": "R-04",
+        "task_ids": [
+          "4fd4e22a-77aa-4c96-a234-408c64935c6a",
+          "ffee8535-46c3-407b-bbcc-f01d52cca0c4",
+          "c8facc65-bf89-4f4d-87c9-edf3416ffe5b"
+        ]
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by Pax (AMACG roadmap worker). Milestone event: record only when the exit criteria are actually met, not at staging time.",
+      "source_refs": [
+        "REPLACEMENT_ROADMAP_2026-12-08.md Phase 4"
+      ],
+      "summary": "RRE runs, simulation plan candidates, and graph queries all land in shared continuity through the gateway with provenance and citations intact.",
+      "title": "AMACG Phase 4 milestone: research and planning tools on the gateway",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "7ddcda02-5781-40cd-bd89-68953f8b74c4",
+      "event_type": "phase_milestone",
+      "payload": {
+        "exit_criteria": "Local model produces verifier-checked output on a real task class; eval harness reports numbers on a fixed task set; comparative verdict recorded as a continuity event.",
+        "phase": 5,
+        "phase_name": "Local inference",
+        "roadmap_ref": "R-12",
+        "task_ids": [
+          "3fdb7a4e-c8b4-4df4-a873-e1a659a0c1ba",
+          "617055a0-a76b-4688-85b6-706715816f23"
+        ]
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by Pax (AMACG roadmap worker). Milestone event: record only when the exit criteria are actually met, not at staging time.",
+      "source_refs": [
+        "REPLACEMENT_ROADMAP_2026-12-08.md Phase 5"
+      ],
+      "summary": "A local Ollama model routes as an XOVEI cascade candidate with measured cost and an eval harness; code-assist quality vs external baselines is recorded as an honest verdict (gap G-01), not a parity claim.",
+      "title": "AMACG Phase 5 milestone: local inference measured",
+      "workstream_id": "INTERNAL_ASSETS"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "6aeeb1b1-9209-41b7-be75-ffe4a0a77f85",
+      "event_type": "phase_milestone",
+      "payload": {
+        "exit_criteria": "Git mirror push/pull proven; shed bridge verified on real hardware; Drive Takeout completeness confirmed before any Drive deletion.",
+        "phase": 6,
+        "phase_name": "Hosting and distribution independence",
+        "roadmap_ref": "R-09",
+        "task_ids": []
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by Pax (AMACG roadmap worker). Milestone event: record only when the exit criteria are actually met, not at staging time.",
+      "source_refs": [
+        "REPLACEMENT_ROADMAP_2026-12-08.md Phase 6"
+      ],
+      "summary": "Self-hosted git mirror, shed connectivity hardware verification, and Drive-independence completeness are done; the build no longer depends on Vercel, GitHub remote, or Drive as canonical stores. (Phase 6 has no staged task rows in this file: R-09/R-10/R-11 are decision + setup work, not gateway builds.)",
+      "title": "AMACG Phase 6 milestone: hosting and distribution independence",
+      "workstream_id": "INTERNAL_ASSETS"
+    }
+  ],
+  "file": "continuity_payloads_2026-12-08.json",
+  "generated": "2026-12-08",
+  "generated_by": "Pax (AMACG roadmap worker)",
+  "hash_rule": "previous_event_hash and event_hash are the explicit string TO_BE_COMPUTED_AT_INSERT on every event row. Hashes are computed at insert time from the live chain, never pre-filled. No historical hashes are fabricated in this file.",
+  "purpose": "STAGED payloads for the AGIOS Multi-Agent Continuity Gateway (AMACG) replacement roadmap. NOT INSERTED ANYWHERE. The parent agent handles uploading to Supabase project AGIOS-CONTINUITY-CORE (fvdwdwpdlmicqdrxmijd), agios schema.",
+  "source_document": "~/workspace/github-apex-core/amacg/docs/REPLACEMENT_ROADMAP_2026-12-08.md",
+  "tasks": [
+    {
+      "acceptance_criteria": [
+        "Auth model documented: per-asset credentials, gateway service-role custody, revocation path",
+        "RLS change set written as a reviewable proposal, NOT applied without owner approval",
+        "No secret material in the proposal or in any doc",
+        "Verifies: Owner approval record exists before any production RLS/auth change"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "gateway_dependency": "is_gateway",
+        "phase": 0,
+        "phase_name": "AMACG foundation",
+        "roadmap_ref": "R-01",
+        "roadmap_section": "Phase 0"
+      },
+      "objective": "Design the AMACG authentication model: how approved AI assets authenticate to the gateway, how the gateway holds the Supabase service role, and how RLS deny-all is preserved except for the approved gateway path. Implementation only after specific owner approval of the RLS/auth changes (assignment constraint).",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "780028cd-d67e-4bc9-a92f-9197924d1020",
+      "title": "AMACG-01 Gateway auth and service-role bridge (design + approval-gated build)",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "An approved agent appends an event through the gateway and it lands in continuity_events",
+        "Chain still verifies end to end after the append (verify_chain equivalent on Supabase)",
+        "Unauthenticated append is refused; malformed payload is refused, never partially written",
+        "Verifies: Live append + chain verification against AGIOS-CONTINUITY-CORE"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "780028cd-d67e-4bc9-a92f-9197924d1020"
+      ],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "gateway_dependency": "is_gateway",
+        "phase": 0,
+        "phase_name": "AMACG foundation",
+        "roadmap_ref": "R-01",
+        "roadmap_section": "Phase 0"
+      },
+      "objective": "Build the gateway endpoint through which approved agents append continuity_events to the agios schema, preserving the hash chain (previous_event_hash from the live head, event_hash computed at insert) and rejecting malformed or unauthenticated appends.",
+      "parent_task_id": "780028cd-d67e-4bc9-a92f-9197924d1020",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "2feefa8e-729d-4cfe-b80b-e3649d290bd6",
+      "title": "AMACG-02 Gateway event-append API",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "An approved agent claims a task through the gateway and the claim is visible in tasks",
+        "Completion records a terminal outcome (success/failure/partial) in the ledger",
+        "A second claim of an already-claimed task is refused or queued, never silently double-assigned",
+        "Verifies: Live claim/complete round trip through the gateway"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "780028cd-d67e-4bc9-a92f-9197924d1020"
+      ],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "gateway_dependency": "is_gateway",
+        "phase": 0,
+        "phase_name": "AMACG foundation",
+        "roadmap_ref": "R-01",
+        "roadmap_section": "Phase 0"
+      },
+      "objective": "Build the gateway endpoints for claiming a task, reporting progress, and completing it with an outcome, mirroring the handoff-core workforce claim/approval discipline so a gateway task claim is an exact, auditable record, not an implied permission.",
+      "parent_task_id": "780028cd-d67e-4bc9-a92f-9197924d1020",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "3e95cbd3-315f-45bb-8a76-0b40ff59bee4",
+      "title": "AMACG-03 Gateway task claim and complete API",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "An approved agent reads tasks/events/checkpoints through the gateway with provenance fields intact",
+        "Read path cannot write (attempted write through the read path is refused)",
+        "Reads respect the same approval scoping as writes",
+        "Verifies: Live read round trip; write attempt through read path refused"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "780028cd-d67e-4bc9-a92f-9197924d1020"
+      ],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "gateway_dependency": "is_gateway",
+        "phase": 0,
+        "phase_name": "AMACG foundation",
+        "roadmap_ref": "R-01",
+        "roadmap_section": "Phase 0"
+      },
+      "objective": "Build the gateway read path: approved agents query tasks, events, checkpoints, sources, and artifacts in the agios schema with provenance attached, without any write capability through the read path.",
+      "parent_task_id": "780028cd-d67e-4bc9-a92f-9197924d1020",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "d17295bd-ad7d-4103-a589-aa9a39f5129b",
+      "title": "AMACG-04 Gateway read and query API",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Endpoint reports chain validity, event count, and head hash for the live Supabase chain",
+        "A tampered event is detected and reported (verification fails on the tampered link)",
+        "Verification is read-only and never rewrites events",
+        "Verifies: Live chain verification through the gateway"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "2feefa8e-729d-4cfe-b80b-e3649d290bd6"
+      ],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "gateway_dependency": "is_gateway",
+        "phase": 0,
+        "phase_name": "AMACG foundation",
+        "roadmap_ref": "R-01",
+        "roadmap_section": "Phase 0"
+      },
+      "objective": "Build the gateway endpoint that replays and verifies the continuity chain (hash links, sequence contiguity) and reports the head hash, so any agent can check the mechanism it is writing to before trusting it.",
+      "parent_task_id": "2feefa8e-729d-4cfe-b80b-e3649d290bd6",
+      "priority": 50,
+      "status": "planned",
+      "task_id": "9207b0a2-018b-48f2-8c6f-3727429de511",
+      "title": "AMACG-05 Gateway audit and provenance verification endpoint",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "A local one-store ingest appears in Supabase continuity via the gateway with identical atom ids and content hashes",
+        "Supabase unreachable: local store keeps working and the mirror resumes without duplication (content-hash ids dedup)",
+        "Conflict rule documented (local vs remote divergence) and tested on at least one conflict case",
+        "Verifies: Round trip local one-store to Supabase and back, ids and hashes identical"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "2feefa8e-729d-4cfe-b80b-e3649d290bd6",
+        "d17295bd-ad7d-4103-a589-aa9a39f5129b"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "gateway_dependency": true,
+        "phase": 1,
+        "phase_name": "Continuity and memory",
+        "roadmap_ref": "R-08",
+        "roadmap_section": "Phase 1"
+      },
+      "objective": "Build the mirror/sync adapter between the local one-store file (agios_store.db, onestore-1) and the Supabase agios schema: atoms, ledger events, sources, and artifacts flow to Supabase through the gateway event-append API, with conflict rules stated and a local-first fallback when Supabase is unreachable.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "29ad56f5-ae18-4305-907b-553ae4439a0c",
+      "title": "One-store to Supabase continuity mirror",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Handoff-core events appear in Supabase continuity via the gateway with provenance preserved",
+        "No existing continuity.db is overwritten or re-keyed (adapter is additive)",
+        "Sync is idempotent: a replayed sync adds zero duplicate events",
+        "Verifies: Handoff-core to Supabase sync with zero duplicates on replay"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "2feefa8e-729d-4cfe-b80b-e3649d290bd6",
+        "29ad56f5-ae18-4305-907b-553ae4439a0c"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "gateway_dependency": true,
+        "phase": 1,
+        "phase_name": "Continuity and memory",
+        "roadmap_ref": "R-02",
+        "roadmap_section": "Phase 1"
+      },
+      "objective": "Adapt handoff-core (agios/db.py, schema v1) so its hash-linked event ledger syncs to the Supabase continuity mechanism through the gateway, without re-keying its UUID atom ids and without overwriting any existing continuity.db.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "bc34c727-7b4c-40ec-8f23-75eb441809d6",
+      "title": "Handoff-core ledger sync adapter to the gateway",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Batch 0 fixes landed and measured (ingest time per file before/after recorded)",
+        "Full-remainder ingest completes with per-file ok/partial/failed reporting and 0 duplicate atoms",
+        "Atom ids and content hashes in Supabase match the local one-store exactly",
+        "Verifies: Measured ingest run over the full remainder with duplicate count 0"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "29ad56f5-ae18-4305-907b-553ae4439a0c"
+      ],
+      "evidence": [],
+      "execution_lane": "corpus",
+      "metadata": {
+        "gateway_dependency": "partial",
+        "phase": 2,
+        "phase_name": "Corpus pipeline at scale",
+        "roadmap_ref": "R-02",
+        "roadmap_section": "Phase 2"
+      },
+      "objective": "Run the Batch 0 ingest-cost fixes (footer strip, candidate cap, batched commits) and then ingest the unprocessed remainder (14,394 files / ~19.31 GiB inventoried Dec 7, 2026) through the gated extractor v1.1 into the one-store, landing provenance in Supabase through the gateway. Bulk-load cost beyond the proven 7,615-atom scale must be measured, not assumed.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "d48b11d4-c72e-4811-818a-a04a74494eb3",
+      "title": "Full-corpus canonical ingest at scale (Batch 0 fixes first)",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Canonical legacy state chosen by stated criteria, recorded as a continuity event",
+        "Read-only importers map at least one legacy continuity.db schema into the one-store with chain verification passing",
+        "No legacy DB file is modified (read-only import proven by pre/post fingerprints)",
+        "Verifies: Legacy import with fingerprints unchanged and chain valid"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "d48b11d4-c72e-4811-818a-a04a74494eb3"
+      ],
+      "evidence": [],
+      "execution_lane": "corpus",
+      "metadata": {
+        "gateway_dependency": "partial",
+        "phase": 2,
+        "phase_name": "Corpus pipeline at scale",
+        "roadmap_ref": "R-02",
+        "roadmap_section": "Phase 2"
+      },
+      "objective": "Resolve which of the three RSOS atomic_library.db states is canonical (C-673, needs the Lenovo audit) and build read-only importers mapping the >=8 legacy continuity.db schemas (C-199) into the canonical one-store, re-keying atoms to deterministic content-hash ids.",
+      "parent_task_id": "d48b11d4-c72e-4811-818a-a04a74494eb3",
+      "priority": 50,
+      "status": "planned",
+      "task_id": "2acae05b-4a8a-4dde-b05e-92f36c589f56",
+      "title": "Legacy database importers (C-673 canonical state, C-199 schemas)",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "NotebookLM 'master build' notebook contents extracted into atoms with provenance",
+        "A build question answerable from Drive/NotebookLM search is answerable from local FTS5 + graph search with the same sources cited",
+        "Search results carry source_path + source_sha256 for every hit",
+        "Verifies: Side-by-side search comparison on a fixed set of build questions"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "d48b11d4-c72e-4811-818a-a04a74494eb3"
+      ],
+      "evidence": [],
+      "execution_lane": "corpus",
+      "metadata": {
+        "gateway_dependency": "partial",
+        "phase": 2,
+        "phase_name": "Corpus pipeline at scale",
+        "roadmap_ref": "R-04",
+        "roadmap_section": "Phase 2"
+      },
+      "objective": "Make FTS5 search over the one-store plus the graph engine the default way to find corpus material, replacing NotebookLM notebook search and Drive keyword search for build work, with NotebookLM notebook contents extracted into atoms first.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "73bf11c8-3a5c-4d78-904c-dbf41d745eac",
+      "title": "Local corpus search replacing NotebookLM and Drive search",
+      "workstream_id": "INTERNAL_ASSETS"
+    },
+    {
+      "acceptance_criteria": [
+        "30 checked routing outcomes recorded via the gateway (decision + outcome joined on decision id)",
+        "Calibrator runs: either a bounded update applies under all ten gates or a REVIEW proposal is emitted, nothing applied silently",
+        "Golden set (25 cases) still passes after any applied update",
+        "Verifies: Calibration run report showing sample size, gates, and golden result"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "3e95cbd3-315f-45bb-8a76-0b40ff59bee4"
+      ],
+      "evidence": [],
+      "execution_lane": "routing",
+      "metadata": {
+        "gateway_dependency": true,
+        "phase": 3,
+        "phase_name": "Routing and orchestration",
+        "roadmap_ref": "R-01",
+        "roadmap_section": "Phase 3"
+      },
+      "objective": "Feed real routing decisions and their checked outcomes through the gateway into the calibration loop until the 30-outcome gate is met, then let the bounded auto-calibrator propose (or REVIEW) the first fitted weight update. Router stays advisory throughout: scores never grant permission.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "db8ddc2d-62f2-4f6a-9483-53d4429476e3",
+      "title": "XOVEI calibration with real outcomes (30-outcome gate)",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "At least two real candidates route through the cascade end to end with verifier-gated escalation demonstrated",
+        "Cost values are measured on real runs, not defaults",
+        "Cascade outcomes land in the calibration outcome store and are countable",
+        "Verifies: Live cascade run with real candidates and recorded outcomes"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "db8ddc2d-62f2-4f6a-9483-53d4429476e3",
+        "3e95cbd3-315f-45bb-8a76-0b40ff59bee4"
+      ],
+      "evidence": [],
+      "execution_lane": "routing",
+      "metadata": {
+        "gateway_dependency": true,
+        "phase": 3,
+        "phase_name": "Routing and orchestration",
+        "roadmap_ref": "R-01",
+        "roadmap_section": "Phase 3"
+      },
+      "objective": "Write handler adapters mapping router-cascade candidates to real workers (extractor, store, local model), replace the 1.0 default cost with measured time/battery/compute, and wire cascade outcomes into the calibration outcome store.",
+      "parent_task_id": "db8ddc2d-62f2-4f6a-9483-53d4429476e3",
+      "priority": 100,
+      "status": "planned",
+      "task_id": "1d629bda-a0a8-46ea-926e-c74ad877bafd",
+      "title": "Cascade routing with real candidates (handler adapters + measured cost)",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "A worker claims a real gateway task, executes only the approved plan, and completes it with a recorded outcome",
+        "An out-of-plan action by the worker is refused by the approval check, not executed",
+        "Task lifecycle (claimed, running, completed) is visible through the gateway read API",
+        "Verifies: End-to-end worker run through the gateway with approval enforcement"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "3e95cbd3-315f-45bb-8a76-0b40ff59bee4",
+        "db8ddc2d-62f2-4f6a-9483-53d4429476e3"
+      ],
+      "evidence": [],
+      "execution_lane": "routing",
+      "metadata": {
+        "gateway_dependency": true,
+        "phase": 3,
+        "phase_name": "Routing and orchestration",
+        "roadmap_ref": "R-01",
+        "roadmap_section": "Phase 3"
+      },
+      "objective": "Build the first real AGIOS-owned worker that claims gateway tasks, executes the exact approved plan, records outcomes, and returns results through the gateway, closing the loop that makes Muse-as-sole-orchestrator replaceable.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "de8e8de1-55bc-4e59-9cc3-d0b86bc65154",
+      "title": "Workforce claim and execution loop via the gateway",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "An RRE run's findings are stored as atoms with source provenance in shared continuity",
+        "The run report is retrievable through the gateway read API with its gaps section intact",
+        "External prior-art citations consulted are recorded as continuity events with URL + date",
+        "Verifies: One full RRE run landed in shared continuity and read back"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "3e95cbd3-315f-45bb-8a76-0b40ff59bee4",
+        "d17295bd-ad7d-4103-a589-aa9a39f5129b"
+      ],
+      "evidence": [],
+      "execution_lane": "research",
+      "metadata": {
+        "gateway_dependency": true,
+        "phase": 4,
+        "phase_name": "Research and planning",
+        "roadmap_ref": "R-04",
+        "roadmap_section": "Phase 4"
+      },
+      "objective": "Run the Recursive Research Engine through the gateway so plans, findings, coverage, and reports land as atoms and ledger events in shared continuity with citations, instead of living in single local JSON run files.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "4fd4e22a-77aa-4c96-a234-408c64935c6a",
+      "title": "RRE research runs via the gateway",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "A simulation run through the gateway returns ranked plan candidates and nothing execution-shaped",
+        "An execution-command attachment attempt is refused and recorded",
+        "C-742 ruling recorded or the verbatim Risk term is flagged unsettled on every output",
+        "Verifies: Gateway simulation run with refusal test for execution attachment"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "2feefa8e-729d-4cfe-b80b-e3649d290bd6",
+        "d17295bd-ad7d-4103-a589-aa9a39f5129b"
+      ],
+      "evidence": [],
+      "execution_lane": "research",
+      "metadata": {
+        "gateway_dependency": true,
+        "phase": 4,
+        "phase_name": "Research and planning",
+        "roadmap_ref": "R-05",
+        "roadmap_section": "Phase 4"
+      },
+      "objective": "Expose the simulation engine as a gateway service that takes caller-supplied branch factors and returns ranked plan candidates only, with the hard no-execution policy enforced and every run recorded as a continuity event. C-742 (Risk-term sign convention) needs Roger's ruling before the branch score is treated as settled.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "ffee8535-46c3-407b-bbcc-f01d52cca0c4",
+      "title": "Simulation plan-candidate service via the gateway",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Neighbors/path/components queries run through the gateway over the shared store and match local graph-engine results exactly",
+        "Chain materialization through the gateway yields the same stable chain ids as local runs",
+        "No query path writes to the store",
+        "Verifies: Gateway graph queries matching local results exactly"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "d48b11d4-c72e-4811-818a-a04a74494eb3",
+        "d17295bd-ad7d-4103-a589-aa9a39f5129b"
+      ],
+      "evidence": [],
+      "execution_lane": "research",
+      "metadata": {
+        "gateway_dependency": true,
+        "phase": 4,
+        "phase_name": "Research and planning",
+        "roadmap_ref": "R-04",
+        "roadmap_section": "Phase 4"
+      },
+      "objective": "Expose the graph engine (deterministic typed edges, BFS/path/components, chains as composite atoms) as a gateway query service over the shared atom store, so agents ask graph questions without direct database access. Full AAGE (quadrants, 32 integrations) is explicitly out of scope: specified-only, no source material.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "c8facc65-bf89-4f4d-87c9-edf3416ffe5b",
+      "title": "Graph query service via the gateway",
+      "workstream_id": "AGIOS_CORE"
+    },
+    {
+      "acceptance_criteria": [
+        "Local model routes through the cascade and produces verifier-checked output on at least one real task class",
+        "Eval harness reports local-model quality on a fixed task set with numbers, not impressions",
+        "Health table + circuit breaker exclude the model after 5 consecutive failures",
+        "Verifies: Measured eval report for the local model on real tasks"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "1d629bda-a0a8-46ea-926e-c74ad877bafd"
+      ],
+      "evidence": [],
+      "execution_lane": "local_inference",
+      "metadata": {
+        "gateway_dependency": "partial",
+        "phase": 5,
+        "phase_name": "Local inference",
+        "roadmap_ref": "R-12",
+        "roadmap_section": "Phase 5"
+      },
+      "objective": "Register a local Ollama model as an ordinary XOVEI cascade candidate with measured cost, and build the eval harness that scores its outputs on Roger's real tasks so local quality is measured, not assumed.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "3fdb7a4e-c8b4-4df4-a873-e1a659a0c1ba",
+      "title": "Ollama local-model candidate behind XOVEI with eval harness",
+      "workstream_id": "INTERNAL_ASSETS"
+    },
+    {
+      "acceptance_criteria": [
+        "Same fixed code task set run on local model and at least two external baselines, results recorded",
+        "Verdict written as a continuity event: sufficient/insufficient per task class, with the gap stated",
+        "No claim of local parity is made without the numbers behind it",
+        "Verifies: Comparative eval report with per-task-class verdicts"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "3fdb7a4e-c8b4-4df4-a873-e1a659a0c1ba",
+        "db8ddc2d-62f2-4f6a-9483-53d4429476e3"
+      ],
+      "evidence": [],
+      "execution_lane": "local_inference",
+      "metadata": {
+        "gateway_dependency": "partial",
+        "phase": 5,
+        "phase_name": "Local inference",
+        "roadmap_ref": "G-01",
+        "roadmap_section": "Phase 5"
+      },
+      "objective": "Evaluate the local model on code-assist tasks against the external baselines (Muse, ChatGPT, Claude) on the same fixed task set, and record an honest verdict: where local is sufficient, where it is not, and what would close the gap (gap G-01).",
+      "parent_task_id": "3fdb7a4e-c8b4-4df4-a873-e1a659a0c1ba",
+      "priority": 25,
+      "status": "planned",
+      "task_id": "617055a0-a76b-4688-85b6-706715816f23",
+      "title": "Local-model code-assist evaluation vs external baselines",
+      "workstream_id": "AGIOS_CORE"
+    }
+  ],
+  "reconciliation_2026-12-08": {
+    "reconciled_by": "Pax (AMACG reconciliation coordinator), 2026-12-08",
+    "report": "~/workspace/goals/agios-v1-core-build/hidden_files/AMACG_RECONCILIATION_2026-12-08.md",
+    "changes_applied": [
+      "tasks.priority: string labels -> integers 100/50/25 (ASSUMED scale; live anchor is priority 100 on task e78eb9cb).",
+      "tasks.build_level: integer phase 0-5 -> null (live anchor is text 'service'; staged integers were phase numbers, a different semantic).",
+      "tasks.acceptance_criteria: object {done_when, verifies} -> flat array of strings (live convention).",
+      "tasks.evidence: null -> [] (live convention).",
+      "assignment_anchor: retrieval confirmed Dec 8, live head seq 98, live counts recorded."
+    ],
+    "verdict": "TASKS: READY-WITH-CHANGES (uploadable once pre-upload checks pass). EVENTS: NOT-READY (all 7 are phase milestones whose exit criteria are unmet by design; hash construction for event_hash is undecided — see hash-chain policy proposal in the reconciliation report).",
+    "pre_upload_checks": [
+      "Read information_schema for agios.tasks: confirm priority is integer, build_level is text, created_at/updated_at have defaults or set them at insert, execution_lane is free text.",
+      "Read all 34 live task titles: confirm no staged title duplicates a live one (only 6 live titles are known locally; the 3rd new live task title is unknown).",
+      "Read live distinct tasks.priority values: confirm the 100/50/25 scale or remap.",
+      "Read live distinct tasks.build_level values: fill build_level from the live vocabulary (known value: 'service') or confirm NULL is accepted.",
+      "Confirm staged task uuids do not collide with live task uuids (expected: none).",
+      "Upload tasks in file order (verified topological: every parent_task_id / depends_on entry precedes its user).",
+      "Do NOT upload the 7 milestone events until their exit criteria are met AND the hash-chain policy is approved by Roger."
+    ]
+  }
+}

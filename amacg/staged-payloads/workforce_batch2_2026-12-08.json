@@ -1,0 +1,732 @@
+{
+  "assignment_anchor": {
+    "continuity_event_97": "6746a6bb-4598-46c2-8855-578f1d74e271",
+    "live_counts_after_roadmap_insert_per_coordinator_note": {
+      "note": "18 AMACG roadmap tasks inserted Dec 8 ~13:08 EST per Pax; referenced, not independently read by WF-LOG.",
+      "tasks": 52,
+      "total": 229
+    },
+    "live_head_sequence_no": 98,
+    "live_row_counts_at_retrieval": {
+      "artifact_registry": 41,
+      "continuity_checkpoints": 24,
+      "continuity_events": 95,
+      "source_registry": 9,
+      "tasks": 34,
+      "total": 211,
+      "workstreams": 8
+    },
+    "note": "Anchor IDs copied from continuity_payloads_2026-12-08.json (verified live Dec 8, 2026 by Pax). Live head at that retrieval: sequence_no 98. Live row counts at that retrieval: workstreams 8, tasks 34, continuity_events 95, continuity_checkpoints 24, source_registry 9, artifact_registry 41 (211 total). The 18 AMACG roadmap tasks from that file were inserted live Dec 8 ~13:08 EST per the coordinator's note (live tasks 34 -> 52, project total 211 -> 229 rows); those live counts are referenced from the coordinator's note, NOT from a live read by WF-LOG. Do NOT claim the 18 roadmap tasks are live on WF-LOG's authority.",
+    "retrieved": "2026-12-08 11:45 EST snapshot (browser re-review of AGIOS-CONTINUITY-CORE), per continuity_payloads_2026-12-08.json",
+    "task": "e78eb9cb-a875-4d37-8e44-90c0b6cea660"
+  },
+  "continuity_events": [
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "eeacec75-8d55-4a9d-8b85-4e03631ef4a2",
+      "event_type": "workforce_batch_completed",
+      "payload": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_summary": {
+          "fail_then_fixed": [
+            "WF2-03 (CK-2E FAIL, 2 defects: script-form ModuleNotFoundError; CPU model treated as required vs runbook claim; WF2-03b fix-up; CK-2R re-check PASS)",
+            "WF2-06 (CK-2K FAIL + CK-2L FAIL, '34 stated' count error and '25 fields' error; WF2-06b fix-up; CK-2S re-check PASS)"
+          ],
+          "pass_both_checkers": [
+            "WF2-01 (CK-2A, CK-2B)",
+            "WF2-02 (CK-2C, CK-2D)",
+            "WF2-04 (CK-2G, CK-2H)",
+            "WF2-05 (CK-2I, CK-2J)"
+          ]
+        },
+        "deliverable_count": 6,
+        "deliverable_task_ids": [
+          "dc5bf814-893f-41a9-b0b2-bf4315b552b5",
+          "6e407459-ab10-433b-9215-28ee8574c8a6",
+          "b3fbd888-0bb8-4c34-bec9-e7cc20fe238f",
+          "8dd19f94-8af8-4beb-8c05-a7630c07cb2d",
+          "17764b50-8bb8-4f3c-84cc-51f04732cdfd",
+          "a1befa20-fb79-4699-b698-8facae91a3f4"
+        ],
+        "final_suite_counts": {
+          "amacg": "302/302",
+          "assets": "40/40",
+          "bootstrap": "34/34",
+          "cascade": "52/52",
+          "dual-db": "105/105",
+          "extractor": "67/67",
+          "hardware": "46/46",
+          "review": "91/91",
+          "workforce": "38/38",
+          "workspaces": "47/47"
+        },
+        "fixup_task_ids": [
+          "c6c59495-20af-4ee9-a104-c0a23e9ad950",
+          "932d309f-777d-4862-a489-9883877932cf"
+        ],
+        "follow_on_task_ids": [
+          "bdbb036b-25a8-4a3f-9edb-667a2d9373a0",
+          "c9c5d4bc-dc68-486b-919b-0c6dcbd38ea2",
+          "55bef9fa-fa1b-4e08-9b87-2dc6fcfe5e48",
+          "22e3627e-8890-44a2-889e-4eeb3c8eb4c8"
+        ],
+        "owner_ruling_applied": "interphase is a typo for interface; TWO distinct interfaces (SIDED/SIDID interface, Tri-Ladderal; gateway/continuity interface, asset access to mechanisms and storage locations); storage locations/assets NOT limited to the original four - expandable registry, maximum access paths (Dec 8 ~14:00 EST)",
+        "process_record": "6 producers, 12 first-pass checkers (10 PASS, 2 FAIL), 2 fix-ups, 2 re-checkers (both PASS)",
+        "staged_only": true,
+        "triple_check": "two independent checkers per deliverable + Pax final check pending"
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by WF-LOG (W-LOG, continuity logging), Class A, AGIOS workforce. Batch record only: record when the batch record is staged, not as a claim that any deliverable is live.",
+      "source_refs": [
+        "Workforce Batch 2 deliverables WF2-01..WF2-06 (repo tree + hidden_files)",
+        "Coordinator handoff: owner ruling Dec 8 ~14:00 EST"
+      ],
+      "summary": "Workforce Batch 2 (Dec 8, 2026) produced 6 staged deliverables (WF2-01..WF2-06). 6 producers, 12 first-pass checkers (10 PASS, 2 FAIL), 2 fix-ups (WF2-03b, WF2-06b), 2 re-checkers (both PASS). Final suite counts: amacg 302/302, workforce 38/38, hardware 46/46, review 91/91, workspaces 47/47, plus unchanged suites cascade 52/52, dual-db 105/105, extractor 67/67, bootstrap 34/34, assets 40/40. Owner ruling applied across the batch (Dec 8 ~14:00 EST): 'interphase' is a typo for 'interface'; two distinct interfaces (SIDED/SIDID interface, part of Tri-Ladderal; gateway/continuity interface for asset access); storage locations/assets NOT limited to the original four - expandable registry, maximum access paths. All deliverables are staged only: no live Supabase writes, no GitHub pushes, no production changes. Events are held until the hash-chain policy is approved (genesis-at-99 policy NOT approved).",
+      "title": "Workforce Batch 2 completed and triple-checked (Dec 8, 2026)",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "63193a48-67e7-451f-9a83-f08f7c385b72",
+      "event_type": "workforce_fixup_applied",
+      "payload": {
+        "batch": "workforce_batch2_2026-12-08",
+        "deliverable_task_id": "b3fbd888-0bb8-4c34-bec9-e7cc20fe238f",
+        "fixes": "WF2-03",
+        "fixup_id": "WF2-03b",
+        "original_check": "CK-2E FAIL (2 defects: script-form ModuleNotFoundError; CPU model treated as required vs runbook claim)",
+        "recheck": "CK-2R PASS"
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by WF-LOG (W-LOG). Fix-up record: the defects were corrected and the re-check passed.",
+      "source_refs": [
+        "hardware/audit.py",
+        "hardware/optimizer.py"
+      ],
+      "summary": "WF2-03 received a FAIL from CK-2E on 2 defects: script-form ModuleNotFoundError, and CPU model treated as required vs the runbook claim. WF2-03b added the sys.path parent insert and the 'unavailable' CPU placeholder. Re-check by CK-2R recorded PASS.",
+      "title": "WF2-03b fix-up applied: hardware script-form import and CPU-model placeholder",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "a88c6ab1-1756-4fa8-8d68-9823d708f3c7",
+      "event_type": "workforce_fixup_applied",
+      "payload": {
+        "batch": "workforce_batch2_2026-12-08",
+        "deliverable_task_id": "a1befa20-fb79-4699-b698-8facae91a3f4",
+        "fixes": "WF2-06",
+        "fixup_id": "WF2-06b",
+        "original_check": "CK-2K FAIL + CK-2L FAIL ('34 stated' count error, '25 fields' error)",
+        "recheck": "CK-2S PASS"
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by WF-LOG (W-LOG). Fix-up record: the count and field errors were corrected and the re-check passed.",
+      "source_refs": [
+        "hidden_files/WORKER_RULES_COMPARTMENTALIZATION_2026-12-08.md"
+      ],
+      "summary": "WF2-06 received FAILs from CK-2K and CK-2L on the '34 stated' count error and the '25 fields' error. WF2-06b corrected both to 44 stated rules (R1-R44) and the 26-field registry. Re-check by CK-2S recorded PASS.",
+      "title": "WF2-06b fix-up applied: worker-rules count and registry-field corrections",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "event_id": "ea1e1c89-9a84-4f8d-894e-020c744213ee",
+      "event_type": "owner_ruling_applied",
+      "payload": {
+        "batch": "workforce_batch2_2026-12-08",
+        "decision_owner": "Roger Saucier",
+        "ruling": "'interphase' is a typo for 'interface'",
+        "ruling_time": "Dec 8, 2026 ~14:00 EST",
+        "two_interfaces": [
+          "(a) SIDED/SIDID interface, part of the Tri-Ladderal system",
+          "(b) gateway/continuity interface, how assets access mechanisms and backup/storage locations"
+        ],
+        "storage_registry": "NOT limited to the original four locations; expandable registry, maximum access paths"
+      },
+      "previous_event_hash": "TO_BE_COMPUTED_AT_INSERT",
+      "provenance": "Staged 2026-12-08 by WF-LOG (W-LOG). Owner ruling record only.",
+      "source_refs": [
+        "Coordinator handoff: owner ruling Dec 8 ~14:00 EST",
+        "amacg/storage/registry.py (9-location registry)"
+      ],
+      "summary": "Roger ruled Dec 8 ~14:00 EST, applied across Batch 2: 'interphase' is a typo for 'interface'. There are TWO distinct interfaces: (a) the SIDED/SIDID interface, part of the Tri-Ladderal system; (b) the gateway/continuity interface, how assets access mechanisms and backup/storage locations. Storage locations/assets are NOT limited to the original four; the registry is expandable, maximum access paths. Recorded here as an owner ruling; workers never re-decide it.",
+      "title": "Owner ruling (Dec 8 ~14:00 EST): 'interphase' is a typo for 'interface'; two distinct interfaces; expandable storage registry",
+      "workstream_id": "WORKFORCE"
+    }
+  ],
+  "file": "workforce_batch2_2026-12-08.json",
+  "generated": "2026-12-08",
+  "generated_by": "WF-LOG (W-LOG, continuity logging), Class A, AGIOS workforce",
+  "hash_rule": "previous_event_hash and event_hash are the explicit string TO_BE_COMPUTED_AT_INSERT on every event row. Hashes are computed at insert time from the live chain, never pre-filled. No historical hashes are fabricated in this file.",
+  "header_comment": "STAGED ONLY - no live Supabase writes, no GitHub pushes, no production changes. All payloads status 'planned', hashes 'TO_BE_COMPUTED_AT_INSERT', explicit UUIDs, provenance on every item. The genesis-at-99 hash-chain policy is NOT approved; events in this file are HELD until the policy is approved. Do NOT upload any event from this file until the hash-chain policy is approved by the owner. Pax handles uploads with owner approval.",
+  "purpose": "STAGED payloads for Workforce Batch 2 (Dec 8, 2026): 6 triple-checked deliverables (WF2-01..WF2-06), 2 fix-ups (WF2-03b, WF2-06b), the owner ruling applied across the batch, and follow-on work the checks surfaced. NOT INSERTED ANYWHERE. The parent agent (Pax) handles uploading to Supabase project AGIOS-CONTINUITY-CORE (fvdwdwpdlmicqdrxmijd), agios schema, with owner approval - and holds the events until the hash-chain policy is approved.",
+  "reconciliation_2026-12-08": {
+    "changes_applied": [
+      "tasks.priority: integers 100/50/25, same scale as workforce_batch1_2026-12-08.json (live anchor priority 100 on task e78eb9cb).",
+      "tasks.build_level: null on every task (live anchor is text 'service'; no staged build_level claimed).",
+      "tasks.acceptance_criteria: flat array of strings (live convention).",
+      "tasks.evidence: [] on every task (live convention).",
+      "WF2-03 and WF2-06 record their FAIL history (CK-2E; CK-2K/CK-2L) with fix-ups WF2-03b/WF2-06b and re-checks PASS (CK-2R, CK-2S) - the FAILs are preserved, not erased.",
+      "Events are HELD: the genesis-at-99 hash-chain policy is NOT approved; no event from this file is uploadable until the policy is approved.",
+      "Live counts 52 tasks / 229 rows are referenced from the coordinator's note only, labeled as such."
+    ],
+    "pre_upload_checks": [
+      "Read information_schema for agios.tasks: confirm priority is integer, build_level is text, created_at/updated_at have defaults or set them at insert, execution_lane is free text.",
+      "Read all live task titles (52 after the Dec 8 ~13:08 insert): confirm no staged title duplicates a live one.",
+      "Confirm staged task and event uuids do not collide with live uuids (expected: none; all uuids in this file were freshly generated Dec 8).",
+      "Confirm staged task uuids do not collide with the uuids in continuity_payloads_2026-12-08.json, workforce_batch1_2026-12-08.json, or persistent_workers_payloads_2026-12-08.json.",
+      "Upload tasks in file order (verified topological: every parent_task_id / depends_on entry precedes its user).",
+      "Do NOT upload any event from this file until the hash-chain policy (genesis-at-99) is approved by the owner.",
+      "Do NOT mark any follow-on task verified until its work is done and checked."
+    ],
+    "reconciled_by": "WF-LOG (W-LOG), 2026-12-08",
+    "report": "~/workspace/goals/agios-v1-core-build/hidden_files/WORKFORCE_BATCH2_BACKUP_2026-12-08.md",
+    "verdict": "TASKS: STAGED (uploadable once pre-upload checks pass). EVENTS: STAGED AND HELD - batch + fix-up + owner-ruling records only; hash construction undecided, genesis-at-99 policy NOT approved, so no event is uploadable until the policy is approved. NOTHING IN THIS FILE IS LIVE."
+  },
+  "source_document": "Workforce Batch 2 deliverables WF2-01..WF2-06 in ~/workspace/github-apex-core/ and ~/workspace/goals/agios-v1-core-build/hidden_files/ (see per-task deliverable_files).",
+  "tasks": [
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at amacg/storage/ (12 .py files), amacg/tests/test_storage_*.py (5 files), amacg/docs/STORAGE_ADAPTERS_2026-12-08.md",
+        "amacg test suite reports 302/302 at the time of the batch (re-run before relying on the count)",
+        "Both independent checkers recorded PASS (CK-2A, CK-2B)",
+        "Verifies: task row + adapter files read back after insert; no live storage write claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "gateway",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-2A",
+          "CK-2B"
+        ],
+        "deliverable_files": [
+          "amacg/storage/__init__.py",
+          "amacg/storage/common.py",
+          "amacg/storage/dispatch.py",
+          "amacg/storage/drive.py",
+          "amacg/storage/dropbox.py",
+          "amacg/storage/github.py",
+          "amacg/storage/local_sqlite.py",
+          "amacg/storage/operations.py",
+          "amacg/storage/phone_lenovo.py",
+          "amacg/storage/registry.py",
+          "amacg/storage/staged_payloads.py",
+          "amacg/storage/takeout.py",
+          "amacg/tests/test_storage_dispatch.py",
+          "amacg/tests/test_storage_drive.py",
+          "amacg/tests/test_storage_dropbox.py",
+          "amacg/tests/test_storage_expansions.py",
+          "amacg/tests/test_storage_local_sqlite.py",
+          "amacg/docs/STORAGE_ADAPTERS_2026-12-08.md"
+        ],
+        "worker_id": "WF2-01",
+        "worker_role": "workforce agent (storage adapters)",
+        "test_counts": "86 new storage tests; amacg suite 302/302",
+        "locations": "3 in-assignment (local SQLite, Dropbox, Google Drive); Supabase primary, no adapter; registry of 9 locations (4 in-assignment + 5 proposed expansions)"
+      },
+      "objective": "Record the staged WF2-01 deliverable: amacg/storage/ (12 files, 3,012 lines) plus 5 storage test files in amacg/tests/ and amacg/docs/STORAGE_ADAPTERS_2026-12-08.md. amacg suite 302/302 (216 baseline + 86 new storage tests). The 3-location determination comes from the worker-B inventory: local SQLite / one-store (B3+B5), Dropbox (B9), Google Drive (B10+B11); Supabase (B1) is primary and has no adapter. The registry is expandable: 9 locations (4 in-assignment: supabase/local/dropbox/drive; 5 proposed expansions: github, staged_payloads, takeout, phone_lenovo, second_supabase unknown/no adapter). No live writes, no secrets; delete() raises delete_refused. Staged code only; nothing is live and nothing is pushed.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "dc5bf814-893f-41a9-b0b2-bf4315b552b5",
+      "title": "WF2-01 Storage adapters for the AMACG gateway",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at workforce/roles.py, workforce/templates.py, workforce/registry.py, workforce/capacity.py, workforce/generator.py, workforce/README.md, workforce/tests/test_workforce.py",
+        "workforce suite reports 38/38 at the time of the batch (re-run before relying on the count)",
+        "All 14 role templates match workforce spec section 2",
+        "Capacity gate denies generation with no hardware profile present (correct behaviour)",
+        "Both independent checkers recorded PASS (CK-2C, CK-2D)",
+        "Verifies: task row + package files read back after insert; no worker generation claimed executed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-2C",
+          "CK-2D"
+        ],
+        "deliverable_files": [
+          "workforce/__init__.py",
+          "workforce/roles.py",
+          "workforce/templates.py",
+          "workforce/registry.py",
+          "workforce/capacity.py",
+          "workforce/generator.py",
+          "workforce/README.md",
+          "workforce/tests/test_workforce.py"
+        ],
+        "worker_id": "WF2-02",
+        "worker_role": "workforce agent (worker generation + scaling)",
+        "test_counts": "38/38 tests; 14 role templates matching spec section 2",
+        "capacity_gate": "refuses on absent/stale (>7 days)/malformed hardware profile, at-capacity, over-cost; no profile exists yet so the gate currently denies every generation (correct behaviour)"
+      },
+      "objective": "Record the staged WF2-02 deliverable: workforce/ package (roles.py, templates.py, registry.py, capacity.py, generator.py, README.md) plus tests/test_workforce.py; 38/38 tests. The 14 role templates match spec section 2. The capacity gate refuses on an absent, stale (>7 days), or malformed hardware profile, at-capacity, or over-cost generation; the gate consumes hardware_profile.json with source 'hardware_audit'. No hardware profile exists yet, so the gate currently denies every generation; that is correct behaviour, not a failure. Staged code only.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "6e407459-ab10-433b-9215-28ee8574c8a6",
+      "title": "WF2-02 Worker generation and scaling (workforce/ package)",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at hardware/audit.py, hardware/optimizer.py, hardware/research_hook.py, hardware/README.md, hardware/RUNBOOK_2026-12-08.md, hardware/tests/test_audit.py, hardware/tests/test_optimizer.py",
+        "hardware suite reports 46/46 after fix-up at the time of the batch (re-run before relying on the count)",
+        "Audit is read-only; optimizer proposes only; no hardware change is applied by this code",
+        "CK-2E FAIL history preserved (2 defects), WF2-03b fix-up applied, CK-2R re-check PASS",
+        "Windows runbook commands recorded as untested on Windows",
+        "Verifies: task row + package files read back after insert; no hardware change claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "PASS after fix-up (CK-2E FAIL on 2 defects; WF2-03b fix-up; CK-2R re-check PASS; CK-2F PASS)",
+        "checker_ids": [
+          "CK-2E",
+          "CK-2F",
+          "CK-2R"
+        ],
+        "deliverable_files": [
+          "hardware/__init__.py",
+          "hardware/audit.py",
+          "hardware/optimizer.py",
+          "hardware/research_hook.py",
+          "hardware/README.md",
+          "hardware/RUNBOOK_2026-12-08.md",
+          "hardware/tests/test_audit.py",
+          "hardware/tests/test_optimizer.py"
+        ],
+        "worker_id": "WF2-03",
+        "worker_role": "workforce agent (hardware audit + optimizer)",
+        "check_history": "CK-2E FAIL (script-form ModuleNotFoundError; CPU model treated as required vs runbook claim), WF2-03b fix-up, CK-2R re-check PASS; CK-2F PASS",
+        "test_counts": "41/41 at production, 46/46 after fix-up",
+        "workers_max_rule": "max(0, min(floor((memory_gb-2.0)/0.5), floor(cpu_cores/0.25), 16))",
+        "caveat": "Windows runbook commands untested on Windows (Linux + -m forms verified only)"
+      },
+      "objective": "Record the staged WF2-03 deliverable: hardware/ package (audit.py, optimizer.py, research_hook.py, README.md, RUNBOOK_2026-12-08.md) plus tests/test_audit.py and tests/test_optimizer.py. Read-only audit; the optimizer proposes only. workers_max rule = max(0, min(floor((memory_gb-2.0)/0.5), floor(cpu_cores/0.25), 16)). Suite 41/41 at production, 46/46 after fix-up WF2-03b. The first-pass check CK-2E FAILED on 2 defects (script-form ModuleNotFoundError; CPU model treated as required vs the runbook claim); fix-up WF2-03b corrected both and re-check CK-2R recorded PASS. Caveat: Windows runbook commands are untested on Windows (Linux and -m forms verified only). Staged code only.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "b3fbd888-0bb8-4c34-bec9-e7cc20fe238f",
+      "title": "WF2-03 Hardware audit and optimizer (hardware/ package)",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "sys.path parent insert present in the hardware scripts",
+        "CPU model is recorded as 'unavailable' placeholder, not required",
+        "CK-2R re-check recorded PASS",
+        "Verifies: fix-up diff + re-check record read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "b3fbd888-0bb8-4c34-bec9-e7cc20fe238f"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "PASS (CK-2R re-check)",
+        "checker_ids": [
+          "CK-2R"
+        ],
+        "deliverable_files": [
+          "hardware/audit.py",
+          "hardware/optimizer.py"
+        ],
+        "worker_id": "WF2-03",
+        "worker_role": "workforce agent (hardware fix-up)",
+        "fixup_id": "WF2-03b",
+        "follow_on_of": "WF2-03",
+        "original_check": "CK-2E FAIL (2 defects: script-form ModuleNotFoundError; CPU model treated as required vs runbook claim)"
+      },
+      "objective": "Record fix-up WF2-03b to WF2-03: sys.path parent insert so the hardware scripts run in script form without ModuleNotFoundError, and CPU model recorded as the 'unavailable' placeholder instead of being treated as required. Re-checked PASS by CK-2R. Staged code change only.",
+      "parent_task_id": "b3fbd888-0bb8-4c34-bec9-e7cc20fe238f",
+      "priority": 50,
+      "status": "planned",
+      "task_id": "c6c59495-20af-4ee9-a104-c0a23e9ad950",
+      "title": "WF2-03b fix-up: hardware script-form import and CPU-model placeholder",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at review/ (9 source/doc files) plus 7 test files",
+        "review suite reports 91/91 at the time of the batch (re-run before relying on the count)",
+        "No apply path exists anywhere in the package; changes stay PROPOSED",
+        "Both independent checkers recorded PASS (CK-2G, CK-2H)",
+        "Verifies: task row + package files read back after insert; no hardware change applied or approved"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-2G",
+          "CK-2H"
+        ],
+        "deliverable_files": [
+          "review/__init__.py",
+          "review/HARDWARE_CHANGE_REVIEW_DESIGN_2026-12-08.md",
+          "review/README.md",
+          "review/proposal.py",
+          "review/clearance.py",
+          "review/workspace.py",
+          "review/sandbox.py",
+          "review/checks.py",
+          "review/approval.py",
+          "review/triple_check.py",
+          "review/tests/test_approval.py",
+          "review/tests/test_clearance.py",
+          "review/tests/test_no_apply.py",
+          "review/tests/test_proposal.py",
+          "review/tests/test_sandbox.py",
+          "review/tests/test_triple_check.py",
+          "review/tests/test_workspace.py"
+        ],
+        "worker_id": "WF2-04",
+        "worker_role": "workforce agent (hardware-change review)",
+        "test_counts": "91/91 tests",
+        "recommendation": "HYBRID: (a) existing review spine, (b) scoped to workspace + sandbox only, no secondary worker set",
+        "open_items": "optimizer-compatibility mapping unconfirmed; C6 track record not implemented"
+      },
+      "objective": "Record the staged WF2-04 deliverable: review/ package (HARDWARE_CHANGE_REVIEW_DESIGN_2026-12-08.md, README.md, proposal.py, clearance.py, workspace.py, sandbox.py, checks.py, approval.py, triple_check.py) plus 7 test files; 91/91 tests. Recommendation is HYBRID: (a) the existing review spine, (b) scoped to workspace + sandbox only, with no secondary worker set. There is no apply path anywhere; changes stay PROPOSED. Open: optimizer-compatibility mapping unconfirmed; C6 track record not implemented. Staged code only.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "8dd19f94-8af8-4beb-8c05-a7630c07cb2d",
+      "title": "WF2-04 Hardware-change review mechanism (review/ package)",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable files exist at workspaces/ (9 source/doc files) plus 3 test files",
+        "workspaces suite reports 47/47 at the time of the batch (re-run before relying on the count)",
+        "Clearance is default-deny with 7-day write-expiry, sticky revocation, no inheritance",
+        "Both independent checkers recorded PASS (CK-2I, CK-2J)",
+        "Verifies: task row + package files read back after insert; no workspace granted live access"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "PASS (both independent checkers)",
+        "checker_ids": [
+          "CK-2I",
+          "CK-2J"
+        ],
+        "deliverable_files": [
+          "workspaces/__init__.py",
+          "workspaces/factory.py",
+          "workspaces/roles.py",
+          "workspaces/workers.py",
+          "workspaces/registry.py",
+          "workspaces/clearance.py",
+          "workspaces/membership.py",
+          "workspaces/sandbox.py",
+          "workspaces/handoff.py",
+          "workspaces/README.md",
+          "workspaces/tests/test_factory.py",
+          "workspaces/tests/test_membership.py",
+          "workspaces/tests/test_sandbox.py"
+        ],
+        "worker_id": "WF2-05",
+        "worker_role": "workforce agent (workspace factory)",
+        "test_counts": "47/47 tests",
+        "clearance": "default-deny, 7-day write-expiry, sticky revocation, no inheritance; canonical T1 sandbox; membership join/leave append-only",
+        "open_items": "WF2-04/WF2-05 sandbox unification is Batch 3 work"
+      },
+      "objective": "Record the staged WF2-05 deliverable: workspaces/ package (factory.py, roles.py, workers.py, registry.py, clearance.py, membership.py, sandbox.py, handoff.py, README.md) plus 3 test files; 47/47 tests. Default-deny clearance with 7-day write-expiry, sticky revocation, no inheritance; canonical T1 sandbox; membership join/leave append-only. Open: WF2-04/WF2-05 sandbox unification is Batch 3 work. Staged code only.",
+      "parent_task_id": null,
+      "priority": 100,
+      "status": "planned",
+      "task_id": "17764b50-8bb8-4f3c-84cc-51f04732cdfd",
+      "title": "WF2-05 Workspace factory (workspaces/ package)",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Deliverable file exists at hidden_files/WORKER_RULES_COMPARTMENTALIZATION_2026-12-08.md (331 lines)",
+        "Document records 44 stated rules (R1-R44) + 4 inferred (I1-I4) + I5 non-corpus note; 26-field registry",
+        "CK-2K / CK-2L FAIL history preserved (count and field errors), WF2-06b fix-up applied, CK-2S re-check PASS",
+        "Verifies: task row + document read back after insert; no rule is claimed to be Roger's words beyond the 3 recorded"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "PASS after fix-up (CK-2K FAIL and CK-2L FAIL on '34 stated' count error and '25 fields' error; WF2-06b fix-up; CK-2S re-check PASS)",
+        "checker_ids": [
+          "CK-2K",
+          "CK-2L",
+          "CK-2S"
+        ],
+        "deliverable_files": [
+          "hidden_files/WORKER_RULES_COMPARTMENTALIZATION_2026-12-08.md"
+        ],
+        "worker_id": "WF2-06",
+        "worker_role": "workforce agent (worker rules + compartmentalization)",
+        "check_history": "CK-2K FAIL + CK-2L FAIL ('34 stated' count error, '25 fields' error), WF2-06b fix-up, CK-2S re-check PASS",
+        "counts": "44 stated rules (R1-R44) + 4 inferred (I1-I4) + I5 non-corpus note; 26-field registry",
+        "finding": "NO single local file literally named 'master' contains the worker rules; rules scattered across Perplexity export, spec-4, Dec 1 atoms, NotebookLM artifacts",
+        "verbatim_words": "Only 3 items are Roger's verbatim words (R1, R2 as cleaned paraphrase, Sept 10 voice message in R29)"
+      },
+      "objective": "Record the staged WF2-06 deliverable: hidden_files/WORKER_RULES_COMPARTMENTALIZATION_2026-12-08.md (331 lines). 44 stated rules (R1-R44) + 4 inferred (I1-I4) + I5 as a non-corpus note; 26-field registry. Finding: NO single local file literally named 'master' contains the worker rules; the rules are scattered across the Perplexity export, spec-4, Dec 1 atoms, and NotebookLM artifacts. Only 3 items are Roger's verbatim words (R1, R2 as cleaned paraphrase, Sept 10 voice message in R29). Draft section 9 text inside the document is for insertion into the standing spec. The first-pass checks CK-2K and CK-2L FAILED on the '34 stated' count error and the '25 fields' error; fix-up WF2-06b corrected both and re-check CK-2S recorded PASS.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "a1befa20-fb79-4699-b698-8facae91a3f4",
+      "title": "WF2-06 Worker rules and compartmentalization record",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Document states 44 stated rules (R1-R44)",
+        "Document states the 26-field registry",
+        "CK-2S re-check recorded PASS",
+        "Verifies: corrected lines + re-check record read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "a1befa20-fb79-4699-b698-8facae91a3f4"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "PASS (CK-2S re-check)",
+        "checker_ids": [
+          "CK-2S"
+        ],
+        "deliverable_files": [
+          "hidden_files/WORKER_RULES_COMPARTMENTALIZATION_2026-12-08.md"
+        ],
+        "worker_id": "WF2-06",
+        "worker_role": "workforce agent (worker-rules fix-up)",
+        "fixup_id": "WF2-06b",
+        "follow_on_of": "WF2-06",
+        "original_check": "CK-2K FAIL + CK-2L FAIL ('34 stated' count error, '25 fields' error)"
+      },
+      "objective": "Record fix-up WF2-06b to WF2-06: corrected the '34 stated' count error to 44 stated rules (R1-R44) and the '25 fields' error to the 26-field registry in hidden_files/WORKER_RULES_COMPARTMENTALIZATION_2026-12-08.md. Re-checked PASS by CK-2S.",
+      "parent_task_id": "a1befa20-fb79-4699-b698-8facae91a3f4",
+      "priority": 50,
+      "status": "planned",
+      "task_id": "932d309f-777d-4862-a489-9883877932cf",
+      "title": "WF2-06b fix-up: worker-rules count and registry-field corrections",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Ruling recorded verbatim in substance: 'interphase' is a typo for 'interface'",
+        "Two interfaces distinguished: (a) SIDED/SIDID interface (Tri-Ladderal), (b) gateway/continuity interface (asset access to mechanisms and storage locations)",
+        "Expandable storage registry recorded (not limited to the original four locations)",
+        "Verifies: ruling record read back after insert; no worker re-decision claimed"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "NOT CHECKED - owner ruling recorded from the coordinator's handoff, no checker assigned",
+        "checker_ids": [],
+        "deliverable_files": [
+          "hidden_files/WORKFORCE_2026-12-08.md"
+        ],
+        "worker_id": "WF-LOG",
+        "worker_role": "continuity logging (owner ruling record)",
+        "ruling_time": "Dec 8, 2026 ~14:00 EST",
+        "decision_owner": "Roger Saucier",
+        "applies_to": "WF2-01 (9-location registry) and all Batch 2 deliverables"
+      },
+      "objective": "Record the owner ruling applied across Batch 2 (Roger, Dec 8 ~14:00 EST): 'interphase' is a typo for 'interface'. There are TWO distinct interfaces: (a) the SIDED/SIDID interface, part of the Tri-Ladderal system; (b) the gateway/continuity interface, how assets access mechanisms and backup/storage locations. Storage locations/assets are NOT limited to the original four: the registry is expandable, maximum access paths. This ruling is recorded as applied across the Batch 2 deliverables (notably WF2-01's 9-location registry). Owner rulings are recorded, never re-decided by workers.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "690a6a67-5ca6-420b-a99b-1b6b42192683",
+      "title": "Owner ruling (Dec 8 ~14:00 EST): 'interphase' is a typo for 'interface'; two distinct interfaces; expandable storage registry",
+      "workstream_id": "CONTINUITY"
+    },
+    {
+      "acceptance_criteria": [
+        "One sandbox design covers both the review package and the workspace factory",
+        "Existing review and workspaces tests still pass after unification",
+        "Verifies: unified sandbox code + tests read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "8dd19f94-8af8-4beb-8c05-a7630c07cb2d",
+        "17764b50-8bb8-4f3c-84cc-51f04732cdfd"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "NOT CHECKED - follow-on work surfaced by WF2-05, no checker assigned yet",
+        "checker_ids": [],
+        "deliverable_files": [
+          "review/sandbox.py",
+          "workspaces/sandbox.py"
+        ],
+        "worker_id": "WF2-04",
+        "worker_role": "workforce agent (sandbox unification follow-on)",
+        "follow_on_of": "WF2-04 + WF2-05"
+      },
+      "objective": "Unify the WF2-04 review sandbox and the WF2-05 workspace sandbox (canonical T1) into one sandbox design, as Batch 3 work. Staged as planned follow-on work; no unification is claimed done here.",
+      "parent_task_id": null,
+      "priority": 50,
+      "status": "planned",
+      "task_id": "bdbb036b-25a8-4a3f-9edb-667a2d9373a0",
+      "title": "Batch 3: unify WF2-04 and WF2-05 sandboxes",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Optimizer-compatibility mapping is confirmed and recorded",
+        "C6 track record is implemented with test evidence",
+        "Verifies: mapping record + code + tests read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "8dd19f94-8af8-4beb-8c05-a7630c07cb2d"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "NOT CHECKED - follow-on work surfaced by WF2-04, no checker assigned yet",
+        "checker_ids": [],
+        "deliverable_files": [
+          "review/HARDWARE_CHANGE_REVIEW_DESIGN_2026-12-08.md"
+        ],
+        "worker_id": "WF2-04",
+        "worker_role": "workforce agent (review follow-on)",
+        "follow_on_of": "WF2-04",
+        "open_items": "optimizer-compatibility mapping unconfirmed; C6 track record not implemented"
+      },
+      "objective": "Confirm the optimizer-compatibility mapping for the WF2-04 review mechanism and implement the C6 track record. Both are open items from WF2-04, recorded as not implemented. Staged as planned follow-on work; neither is claimed done here.",
+      "parent_task_id": "8dd19f94-8af8-4beb-8c05-a7630c07cb2d",
+      "priority": 25,
+      "status": "planned",
+      "task_id": "c9c5d4bc-dc68-486b-919b-0c6dcbd38ea2",
+      "title": "Optimizer-compatibility mapping and C6 track record (WF2-04 open items)",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Runbook commands are executed on Windows and the outcome recorded",
+        "Any Windows-only adjustments are recorded in the runbook",
+        "Verifies: Windows run record read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "b3fbd888-0bb8-4c34-bec9-e7cc20fe238f"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "NOT CHECKED - follow-on work surfaced by WF2-03, no checker assigned yet",
+        "checker_ids": [],
+        "deliverable_files": [
+          "hardware/RUNBOOK_2026-12-08.md"
+        ],
+        "worker_id": "WF2-03",
+        "worker_role": "workforce agent (hardware follow-on)",
+        "follow_on_of": "WF2-03",
+        "caveat": "Windows runbook commands untested on Windows (Linux + -m forms verified only)"
+      },
+      "objective": "Run the hardware/RUNBOOK_2026-12-08.md commands on Windows and record the result. The runbook commands are currently verified on Linux and in -m form only; Windows execution is untested. Staged as planned follow-on work; no Windows verification is claimed done here.",
+      "parent_task_id": "b3fbd888-0bb8-4c34-bec9-e7cc20fe238f",
+      "priority": 25,
+      "status": "planned",
+      "task_id": "55bef9fa-fa1b-4e08-9b87-2dc6fcfe5e48",
+      "title": "Verify the hardware runbook commands on Windows",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Payloads file exists at amacg/staged-payloads/workforce_batch2_2026-12-08.json and parses as JSON",
+        "14 unique task UUIDs and 4 unique event UUIDs; zero collisions with Batch 1 and AMACG payload files",
+        "All priorities integers in {100, 50, 25}; all statuses planned; all build_level null; flat acceptance_criteria arrays; evidence []",
+        "Backup note exists and the backup copy byte-matches the originals (sha256 verified)",
+        "Verifies: payloads file + backup note read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "NOT CHECKED - logging task; verified by the coordinator's final check",
+        "checker_ids": [],
+        "deliverable_files": [
+          "amacg/staged-payloads/workforce_batch2_2026-12-08.json",
+          "hidden_files/WORKFORCE_BATCH2_BACKUP_2026-12-08.md"
+        ],
+        "worker_id": "WF-LOG",
+        "worker_role": "continuity logging (W-LOG)",
+        "counts": "14 tasks, 4 events"
+      },
+      "objective": "Record this logging task itself: W-LOG assembled the staged payloads file workforce_batch2_2026-12-08.json (14 tasks, 4 events) and the backup note WORKFORCE_BATCH2_BACKUP_2026-12-08.md with a verified backup copy of all Batch 2 deliverables. Staged only; no live Supabase writes, no GitHub pushes, no production changes. W-LOG did not re-run any test suite; suite counts are phrased 'at the time of the batch (re-run before relying on the count)'.",
+      "parent_task_id": null,
+      "priority": 25,
+      "status": "planned",
+      "task_id": "6987edcd-02af-4432-9434-893d2cfb5ee1",
+      "title": "W-LOG Batch 2: staged continuity payloads + backup note",
+      "workstream_id": "WORKFORCE"
+    },
+    {
+      "acceptance_criteria": [
+        "Draft section 9 text appears in the standing spec with its source cited",
+        "Stated rules (R1-R44) and inferred rules (I1-I4) remain distinguished in the spec",
+        "Verifies: spec section read back after insert"
+      ],
+      "build_level": null,
+      "depends_on": [
+        "a1befa20-fb79-4699-b698-8facae91a3f4"
+      ],
+      "evidence": [],
+      "execution_lane": "continuity",
+      "metadata": {
+        "batch": "workforce_batch2_2026-12-08",
+        "check_outcome": "NOT CHECKED - follow-on work surfaced by WF2-06, no checker assigned yet",
+        "checker_ids": [],
+        "deliverable_files": [
+          "hidden_files/WORKER_RULES_COMPARTMENTALIZATION_2026-12-08.md",
+          "hidden_files/WORKFORCE_2026-12-08.md"
+        ],
+        "worker_id": "WF2-06",
+        "worker_role": "workforce agent (spec follow-on)",
+        "follow_on_of": "WF2-06"
+      },
+      "objective": "Insert the draft section 9 text from hidden_files/WORKER_RULES_COMPARTMENTALIZATION_2026-12-08.md into the standing workforce spec (~/workspace/goals/agios-v1-core-build/hidden_files/WORKFORCE_2026-12-08.md) as section 9, preserving the source document's wording and the stated-vs-inferred distinction. Staged as planned follow-on work; no spec edit is claimed done here.",
+      "parent_task_id": "a1befa20-fb79-4699-b698-8facae91a3f4",
+      "priority": 25,
+      "status": "planned",
+      "task_id": "22e3627e-8890-44a2-889e-4eeb3c8eb4c8",
+      "title": "Insert WF2-06 draft section 9 text into the standing workforce spec",
+      "workstream_id": "WORKFORCE"
+    }
+  ]
+}

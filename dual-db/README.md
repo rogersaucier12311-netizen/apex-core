@@ -1,6 +1,6 @@
 # AGIOS V1 — Canonical Dual-Database (Step 2)
 
-**Status: BUILT + TESTED — 48/48 tests pass** (`python3 -m unittest discover -s tests -v`).
+**Status: BUILT + TESTED — 105/105 tests pass** (`python3 -m unittest discover -s tests -v`).
 Staged under `~/workspace/github-apex-core/dual-db/` only. **NOT pushed to GitHub.**
 Stdlib-only Python (`sqlite3`, `json`, `hashlib`, `argparse`). No secrets anywhere.
 
@@ -21,7 +21,11 @@ the blocker the RSOS pair never solved (see "The read-back solution" below).
 | `near_dup.py` | Near-duplicate detection (F2): normalisation, 5-word shingles + Jaccard, 64-bit SimHash, SQLite-indexed candidates, auto-merge / needs-review decisions |
 | `entities.py` | Stable entity identity (F1): `uuid5(namespace, normalised_name)`, entity + mention tables |
 | `tests/test_dual_db.py` | 10 tests proving (a)–(f) below + links, supersedes, contract rejection, CLI |
-| `tests/test_near_dup.py` | 15 tests: normalisation, shingles/Jaccard, SimHash, indexed candidates, assess decisions |
+| `tests/test_near_dup.py` | 28 tests: normalisation, shingles/Jaccard, SimHash, indexed candidates, assess decisions, Batch 0 cleaning / cap / batched-fetch equivalence |
+| `tests/test_review_queue.py` | 15 tests: needs-review queue ageing, escalation, bulk review |
+| `dedup.py` | File-level content-hash dedup (Batch 3 / 7 gate): SHA-256 each file, report duplicate groups + unique files/bytes; read-only, no delete capability |
+| `tests/test_dedup.py` | 29 tests: hashing, tree walk, grouping, report figures, CLI, read-only safety (disk snapshot unchanged) |
+| `review_queue.py` | Needs-review queue: ageing, escalation, bulk review (see its tests) |
 | `tests/test_entities.py` | 9 tests: uuid5 determinism, normalisation variants, store round-trip |
 | `tests/test_followons.py` | 14 tests: list-by-version, auto-merge / flag flows, supersede / contradict, reindex, migration, CLI |
 
@@ -294,6 +298,80 @@ disputed. Typed links: `supersedes` / `contradicts` / `related` /
 `reindex` rebuilds the shingle/SimHash index for atoms ingested
 before this change; it re-runs no decisions.
 
+### Batch 0 (2026-12-08) — ingest-cost fix, `near_dup.py`
+
+The 2026-12-05 ChatGPT run (544 PDFs → 4,568 atoms) took ~12.5 h
+cumulative wall time; batch commits grew 1→58 min as the corpus
+grew. Root cause: the near-dup check's candidate fan-out, driven by
+the print footer shared by nearly every atom. Three changes, all in
+`near_dup.py` (thresholds and `assess_near_dup` semantics unchanged):
+
+1. **Boilerplate-stripped near-dup indexing** — `clean_for_index()`
+   strips the print footer, page markers, and speaker labels before
+   shingling/SimHash. The catch, found by measurement: in atom
+   content the boilerplate is *glued* to surrounding words
+   ("...again.Take your curiosity furtherScan to get the ChatGPT
+   app\n1 / 31Move..."), never on standalone lines — a line-only
+   cleaner is a no-op on real atoms (the first fixed run proved it
+   by indexing the footer shingles anyway). So the footer phrases
+   are removed as substrings, markers at line starts, and the
+   "YouChatGPT" label pair as a literal; the 48 mid-line "N / M"
+   hits are real fractions ("$59 / 20-30 day", "8.5 / 10") and are
+   preserved, as is glued "Your". Stored content and the layer-(b)
+   `norm_hash` are untouched — cleaning applies to the index only.
+   `reindex` picks the new indexing up for already-stored atoms
+   (verified: a 1,000-atom DB reindexed 213,266 → 200,256 shingles,
+   footer shingles 353 → 0, statuses unchanged).
+2. **Candidate cap** — `MAX_CANDIDATES = 100`: shingle candidates
+   ranked by shared-shingle count (`GROUP BY` over the shingle
+   index); only the capped set gets exact Jaccard/Hamming. Exact
+   norm-hash matches and SimHash-band matches are always scored.
+3. **Batched candidate fetch** — one `WHERE id IN (...)` query per
+   atom instead of one query per candidate.
+
+Measured A/B, first 1,000 atoms of the ChatGPT run, `--batch-size
+250`, fresh DBs (full numbers in `processing-run-2026-12-08/
+batch0-test/BATCH0_FIX_REPORT.md`): old code 1,786 s total
+(1.786 s/atom; batches 104 / 309 / 513 / 860 s, growing with corpus
+size); full fix 35.7 s on the workspace mount, 31.9 s on /tmp
+(0.036 / 0.032 s/atom; batches 4.5 / 6.9 / 9.9 / 14.4 s — still
+growing mildly with corpus size, at a ~50× lower level).
+Cap+fetch alone (cleaning accidentally a no-op in that run) gave
+426 s / 473 s — cleaning is the dominant win (~12× on top of the
+cap's ~4×). Decisions on the same 1,000 atoms changed for 16 atoms:
+11 `needs_review` → `superseded` (footer shingles had diluted real
+Jaccard below 0.95; e.g. 0.916 → 1.000), 4 `active` →
+`needs_review` (real matches previously diluted below 0.80), 1
+`needs_review` → `active` (a footer-only false flag gone) —
+final counts 971 active / 11 needs_review / 18 superseded vs the
+old 974 / 19 / 7. Residual cost is pure-Python text work
+(`normalize_text` per-character loop + the 64-bit `simhash64`
+loop, ~4× per atom) — the next lever if ingest needs to go faster.
+No version string was bumped.
+
+### File-level content-hash dedup (Batch 3 / Batch 7 gate, 2026-12-08)
+
+Batch 2 proved the corpus is ~half duplicate at the file level
+(4,085 of 8,372 atoms, 49%, exact duplicates skipped at ingest;
+slice 02: 86%). `dedup.py` is the pre-extraction gate: SHA-256 every
+file in a batch tree, report duplicate groups (paths + size), unique
+file count and unique bytes, and the exact extract set
+(`unique_paths`: one representative per hash + all singletons).
+Read-only by construction — no delete/move/rename capability exists
+in the module; a test proves a run leaves the disk byte-identical
+(including mtimes). The gate procedure (full design note in the
+module docstring): run `dedup.py <batch-root> --json
+dedup-<batch>.json`, extract only `unique_paths`, log the other paths
+as covered-by-hash. Exact content only — near-duplicates still go
+through `near_dup.py` at ingest, and size is never a dedup key
+(Batch 5 proved same-size DB copies can be non-identical). Sample
+measurement on real text-layer files
+(`work/drv_b006/text`, 105 files / 2,148,479 B): 95 unique /
+2,045,557 B, 10 duplicate groups (10 files, 102,922 B, 4.8%) — a
+smaller duplicate share than Batch 2's PDFs, as expected for a
+different slice. This is the tool + design, not the run: the full
+~19.31 GiB remainder has not been deduped yet.
+
 ### Stable entity identity (F1) — `entities.py`
 
 `entity_id = "ent_" + uuid5(namespace, normalised_name)`, namespace
@@ -320,7 +398,7 @@ under any version.
 
 ## What the tests prove
 
-Run: `python3 -m unittest discover -s tests -v` → **48/48 pass**.
+Run: `python3 -m unittest discover -s tests -v` → **105/105 pass**.
 
 | # | Test | Result |
 |---|---|---|
@@ -392,8 +470,10 @@ restore check passed, `stats` shows `integrity: ok` on both files.
   RSOS library / multi-GB phone DBs have not been loaded into this
   schema; bulk-load performance and the rebuild-vs-migrate call for
   the duplicated 42,704 are still open (plan Step 1/2). The near-dup
-  index is built per atom at ingest with indexed lookups only, but
-  its bulk-load cost has not been measured.
+  index is built per atom at ingest with indexed lookups only, and
+  its bulk-load cost has now been measured on 1,000 real atoms
+  (Batch 0, 2026-12-08: 0.036 s/atom, ~50× faster than the
+  pre-fix 1.786 s/atom) — but not yet at RSOS scale.
 * **Cross-DB referential integrity:** SQLite foreign keys cannot span
   two files, so atom↔event↔link references are enforced by this
   module's code paths, not by the schema. A future one-store migration

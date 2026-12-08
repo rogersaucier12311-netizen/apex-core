@@ -7,6 +7,8 @@ Run from the router-cascade/ directory::
     python3 -m router_cascade.cli health-show
     python3 -m router_cascade.cli verify-log
     python3 -m router_cascade.cli demo
+    python3 -m router_cascade.cli record --ledger state/cascade_log.jsonl \
+        --db ../handoff-core/state/continuity.db
 
 Paths default under ``router-cascade/state/`` (created on demand).
 Stdlib only. Nothing here pushes, executes, or authorizes anything:
@@ -29,6 +31,7 @@ if str(APEX_DIR / "xovei-router") not in sys.path:
     sys.path.insert(0, str(APEX_DIR / "xovei-router"))
 
 from router_cascade import bucketing as bucketing_mod  # noqa: E402
+from router_cascade import calibration_bridge as bridge_mod  # noqa: E402
 from router_cascade import cascade as cascade_mod  # noqa: E402
 from router_cascade import health as health_mod  # noqa: E402
 from router_cascade import ledger as ledger_mod  # noqa: E402
@@ -39,6 +42,10 @@ STATE_DIR = CASCADE_DIR / "state"
 DEFAULT_BUCKET_DB = str(STATE_DIR / "buckets.db")
 DEFAULT_HEALTH_DB = str(STATE_DIR / "health.db")
 DEFAULT_LEDGER = str(STATE_DIR / "cascade_log.jsonl")
+# The shared local continuity DB (calibration store lives in the same
+# SQLite file as the Handoff Core ledger). Overridable with --db.
+DEFAULT_CALIBRATION_DB = str(APEX_DIR / "handoff-core" / "state"
+                             / "continuity.db")
 
 
 def _print(record):
@@ -90,6 +97,24 @@ def cmd_verify_log(args):
     result = ledger.verify()
     _print(result)
     return 0 if result["valid"] else 1
+
+
+def cmd_record(args):
+    """Replay a cascade ledger file into a calibration DB.
+
+    Every completed run in the ledger is recorded via the bridge
+    (idempotent — replaying twice changes nothing). Runs whose result
+    carries a non-None authorization are refused, never recorded.
+    The calibration DB is initialised first (schema + state seed) so
+    a fresh file works; the cascade ledger itself is only read.
+    """
+    from calibration import store as store_mod
+    store_mod.initialize(args.db)
+    summary = bridge_mod.replay_ledger_file(args.db, args.ledger)
+    _print(summary)
+    if summary["refused"] or summary["errors"]:
+        return 1
+    return 0
 
 
 def cmd_demo(args):
@@ -154,6 +179,12 @@ def main(argv=None):
     p = sub.add_parser("verify-log", help="verify the ledger hash chain")
     p.add_argument("--ledger", default=DEFAULT_LEDGER)
     p.set_defaults(func=cmd_verify_log)
+
+    p = sub.add_parser("record", help="replay a cascade ledger file "
+                       "into a calibration DB (idempotent)")
+    p.add_argument("--ledger", default=DEFAULT_LEDGER)
+    p.add_argument("--db", default=DEFAULT_CALIBRATION_DB)
+    p.set_defaults(func=cmd_record)
 
     p = sub.add_parser("demo", help="run a toy 3-stage cascade")
     p.add_argument("--db", default=DEFAULT_BUCKET_DB)

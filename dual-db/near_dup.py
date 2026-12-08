@@ -67,6 +67,56 @@ links table (see ``dual_db.py``):
   as ``routes_to`` keep working).
 
 Stdlib only (``hashlib`` / ``re`` / ``unicodedata`` / ``sqlite3``).
+
+Batch 0 (2026-12-08) — ingest-cost fix. The ChatGPT run (544 PDFs ->
+4,568 atoms, ~12.5 h cumulative wall time) proved the near-duplicate
+check's candidate fan-out is driven by boilerplate shared by nearly
+every atom: the print footer ("Take your curiosity further" / "Scan
+to get the ChatGPT app", 7,559 hits in the run's scratch text, in
+4,464/4,568 atoms), page markers ("N / M", 6,772 lines), and bare
+"ChatGPT" / "You" speaker-label lines (1,171 / 1,143). Three changes:
+
+* :func:`clean_for_index` strips exactly those verified boilerplate
+  lines before shingling/SimHash. Two forms, both verified: in raw
+  scratch text the footer sits on standalone lines ("Take your
+  curiosity further" / "Scan to get the ChatGPT app", 7,559 hits
+  each; page markers "N / M", 6,772 lines; bare "ChatGPT" / "You"
+  speaker-label lines, 1,171 / 1,143) — but in atom content the
+  extractor glues them to the surrounding words ("...again.Take your
+  curiosity furtherScan to get the ChatGPT app\n1 / 31Move..."), so
+  the phrases are also removed as substrings and markers at line
+  starts (7,467 footer hits, 7,539 markers, 556 "YouChatGPT" label
+  pairs in run_atoms.jsonl; the 48 mid-line "N / M" hits are real
+  fractions like "$59 / 20-30 day" and are preserved, as is "Your"
+  at content starts). A line-only cleaner is a no-op on atom
+  content — proven during this fix when the first fixed run indexed
+  the footer shingles anyway. BOUNDARY: cleaning applies ONLY
+  to the near-dup indexing text (the shingles and SimHash computed
+  in :func:`index_atom` / :func:`find_candidates`). Stored atom
+  content is never changed, and the layer-(b) ``norm_hash`` stays
+  computed on raw normalised text, so existing DBs keep working
+  and exact-match auto-merge is unaffected. :func:`reindex_near_dup`
+  in ``dual_db.py`` calls :func:`index_atom`, so re-running it
+  picks the new indexing up for atoms already stored.
+* :data:`MAX_CANDIDATES` caps the exact-scoring set at 100
+  candidates, ranked by shared-shingle count (``GROUP BY`` over the
+  shingle index). Exact normalised-hash matches and SimHash-band
+  matches are always scored — they are the identity and
+  order-insensitive signals, and dropping an exact match would
+  break auto-merge correctness — so the cap bounds the
+  shingle-ranked portion and the scored set is at most 100 in
+  every realistic case.
+* :func:`find_candidates` fetches candidate content with a single
+  batched ``WHERE id IN (...)`` query instead of one query per
+  candidate, and computes each candidate's shingles/SimHash once
+  from the fetched row.
+
+``assess_near_dup`` decision semantics are unchanged: same
+thresholds (``FLAG_JACCARD`` 0.80, ``AUTO_MERGE_JACCARD`` 0.95,
+``SIMHASH_HAMMING`` 3), same best-candidate rule, same return shape.
+What changes on boilerplate-heavy corpora is the input to those
+rules: footer-driven false flags drop, because atoms no longer look
+near-identical just for sharing a footer.
 """
 
 import hashlib
@@ -81,8 +131,10 @@ __all__ = [
     "SIMHASH_HAMMING",
     "SIMHASH_BITS",
     "SIMHASH_BANDS",
+    "MAX_CANDIDATES",
     "normalize_text",
     "normalised_hash",
+    "clean_for_index",
     "words_of",
     "word_shingles",
     "jaccard",
@@ -101,6 +153,10 @@ AUTO_MERGE_JACCARD = 0.95
 SIMHASH_HAMMING = 3
 SIMHASH_BITS = 64
 SIMHASH_BANDS = 4  # 4 bands x 16 bits; sharing any band -> candidate
+# Batch 0 (2026-12-08): cap on the exact-scoring set in
+# find_candidates (see module docstring). Only the capped set gets
+# exact Jaccard/Hamming computed.
+MAX_CANDIDATES = 100
 
 
 # ---------------------------------------------------------------------------
@@ -142,6 +198,126 @@ def words_of(text: str) -> list:
     """Word list of the normalised text (empty text -> [])."""
     norm = normalize_text(text)
     return norm.split(" ") if norm else []
+
+
+# ---------------------------------------------------------------------------
+# Batch 0: boilerplate stripping for the near-dup INDEX ONLY
+# ---------------------------------------------------------------------------
+
+# Print-footer lines from the ChatGPT print/PDF export, verified in
+# the 2026-12-05 run's scratch_text/ (7,559 hits each, as standalone
+# lines, usually indented). Matched case-insensitively on the
+# stripped line. In atom content these NEVER occur as standalone
+# lines (0 in run_atoms.jsonl) — see _FOOTER_PHRASE_RE below for
+# the form they actually take there.
+_BOILERPLATE_LINES = frozenset({
+    "take your curiosity further",
+    "scan to get the chatgpt app",
+})
+
+# Bare speaker-label lines from the same export, verified as
+# standalone lines in scratch_text/ (1,171 "ChatGPT" / 1,143 "You").
+# Also 0 as standalone lines in atom content — the glued form is
+# handled by _TURN_BOUNDARY_RE below.
+_SPEAKER_LABEL_LINES = frozenset({"chatgpt", "you"})
+
+# Page markers from the same export, verified as lines that are
+# nothing but "N / M" after stripping (6,772 lines in scratch_text/,
+# e.g. "1 / 31", often preceded by a form feed on the same line).
+# The spaceless form (bare "1/1") is deliberately NOT stripped:
+# fractions like "85/12" occur inside real content ("the 85/12/3
+# revenue split"), so a bare digits/digits line is not provably a
+# marker.
+_PAGE_MARKER_RE = re.compile(r"^\d+ / \d+$")
+
+# --- Glued form (what atom content actually looks like) ----------------
+# The extractor glues the print layout into the atom text, so the
+# boilerplate that is line-based in scratch_text/ arrives glued to
+# the surrounding words, e.g.:
+#   "...again.Take your curiosity furtherScan to get the ChatGPT app\n
+#    1 / 31Move Audit Script..."
+# Verified in run_atoms.jsonl (4,568 atoms): the footer phrases occur
+# 7,467 times, glued ("furtherScan") in 7,557 cases and NEVER on a
+# standalone line, never with a space or newline between the two
+# phrases. A line-only cleaner is a no-op on this input (proven by
+# the Batch 0 A/B: the first fixed run indexed the footer shingles
+# anyway) — so the phrases are removed as substrings wherever they
+# occur. They are distinctive enough that they cannot occur in real
+# content except as the actual footer.
+_FOOTER_PHRASES = (
+    "Take your curiosity further",
+    "Scan to get the ChatGPT app",
+)
+_FOOTER_PHRASE_RE = re.compile(
+    "|".join(re.escape(p) for p in _FOOTER_PHRASES), re.IGNORECASE)
+
+# Glued turn-boundary label pair ("...correctlyYouChatGPTUnderstood..."):
+# the user-turn "You" label immediately followed by the assistant-turn
+# "ChatGPT" label. The literal pair cannot occur in real prose (556
+# occurrences in run_atoms.jsonl). Lone glued "You" is deliberately
+# NOT stripped: the hits are real words ("Your actual strategy",
+# "Your intended outcome") — stripping would corrupt content. The
+# glued label tokens are unique per atom anyway (e.g. the single
+# token "youchatgptunderstood"), so they drive no shingle fan-out;
+# removing the pair is SimHash-noise cleanup, not a fan-out fix.
+_TURN_BOUNDARY_RE = re.compile("YouChatGPT")
+
+# Page markers at line starts, glued to the following text ("1 / 31Move")
+# or alone on the line ("2 / 31"). Verified in run_atoms.jsonl: 7,539
+# spaced "N / M" hits, 7,491 at a line start; the 48 mid-line hits are
+# ALL real fractions ("$5.00 / 0.03", "4x6 / 24-card", "$59 / 20-30
+# day", "8.5 / 10") — so the marker is removed only at a line start
+# and only when followed by a non-space character, a newline, or the
+# end of text. A marker followed by a space and a word ("3 / 4 cups")
+# is preserved as a probable real fraction.
+_MARKER_LINE_START_RE = re.compile(
+    r"(?m)^[ \t\f]*\d+ / \d+(?=\S|[ \t]*(?:\n|$))")
+
+
+def clean_for_index(text: str) -> str:
+    """Boilerplate-stripped text for near-dup INDEXING ONLY.
+
+    Removes, in order: (1) the print-footer phrases and the glued
+    "YouChatGPT" turn-boundary pair, as substrings — this is the
+    form they take in atom content, where the extractor glues them
+    to the surrounding words; (2) page markers at line starts;
+    (3) whole lines that are nothing but a footer line, a page
+    marker, or a bare speaker label — the form they take in raw
+    scratch text. Kept lines keep their original text; only
+    boilerplate is dropped. Removing a glued phrase joins the
+    surrounding text, which can create a few boundary shingles from
+    content words — never from boilerplate.
+
+    Boundary (see module docstring): this feeds ONLY the shingles
+    and SimHash computed in :func:`index_atom` / :func:`find_candidates`.
+    It never touches stored atom content, and it never touches the
+    layer-(b) ``norm_hash`` (computed on raw normalised text), so
+    existing DBs keep working and exact-match auto-merge is
+    unaffected. A text that is all boilerplate cleans to ``""``.
+    """
+    # (1) Glued form: footer phrases + turn-boundary label pair.
+    text = _FOOTER_PHRASE_RE.sub("", text)
+    text = _TURN_BOUNDARY_RE.sub("", text)
+    # (2) Page markers at line starts (glued or standalone).
+    text = _MARKER_LINE_START_RE.sub("", text)
+    # (3) Standalone-line form (raw scratch text). Blank lines carry
+    # no content for shingling, so they are dropped too — this keeps
+    # the "all boilerplate cleans to ''" property after the substring
+    # passes above leave empty lines behind.
+    kept = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        lowered = stripped.casefold()
+        if lowered in _BOILERPLATE_LINES:
+            continue
+        if lowered in _SPEAKER_LABEL_LINES:
+            continue
+        if _PAGE_MARKER_RE.match(stripped):
+            continue
+        kept.append(line)
+    return "\n".join(kept)
 
 
 # ---------------------------------------------------------------------------
@@ -249,9 +425,15 @@ def index_atom(conn: sqlite3.Connection, atom_id: str, content: str) -> dict:
     Idempotent: existing rows for the atom are deleted first. Returns
     ``{"shingles": n, "simhash": int}``. The caller owns the
     transaction.
+
+    Batch 0: the shingles and SimHash are computed on
+    :func:`clean_for_index` (content), so shared print boilerplate
+    no longer makes unrelated atoms look near-identical. Stored
+    content and the layer-(b) ``norm_hash`` are untouched.
     """
-    shingles = word_shingles(content)
-    sim = simhash64(content)
+    cleaned = clean_for_index(content)
+    shingles = word_shingles(cleaned)
+    sim = simhash64(cleaned)
     bands = simhash_bands(sim)
     conn.execute("DELETE FROM atom_shingles WHERE atom_id = ?", (atom_id,))
     conn.execute("DELETE FROM atom_simhash WHERE atom_id = ?", (atom_id,))
@@ -271,48 +453,88 @@ def find_candidates(conn: sqlite3.Connection, atom_id: str, content: str,
 
     Union of: same normalised hash, atoms sharing >= 1 shingle, atoms
     sharing >= 1 SimHash band. Each candidate carries its exact
-    Jaccard and Hamming distance against ``content``. Sorted by
-    Jaccard desc, Hamming asc. The atom itself is excluded.
+    Jaccard and Hamming distance against the (boilerplate-stripped)
+    ``content``. Sorted by Jaccard desc, Hamming asc. The atom itself
+    is excluded.
 
     No O(N^2) scan: every candidate arrives through an index lookup.
+
+    Batch 0: (a) shingles/SimHash are computed on
+    :func:`clean_for_index` (content) on both sides, so the scores
+    compare boilerplate-stripped text; (b) the shingle-derived
+    candidates are ranked by shared-shingle count (``GROUP BY`` over
+    the shingle index) and the exact-scoring set is capped at
+    ``MAX_CANDIDATES`` — exact normalised-hash matches and
+    SimHash-band matches are always scored (see module docstring),
+    so the cap bounds the shingle-ranked portion and the scored set
+    is at most ``MAX_CANDIDATES`` in every realistic case; (c)
+    candidate content is fetched with ONE batched ``WHERE id IN
+    (...)`` query (chunked at 500 ids) instead of one query per
+    candidate, and each candidate's shingles/SimHash are computed
+    once from the fetched row.
     """
     if norm_hash is None:
         norm_hash = normalised_hash(content)
+    cleaned = clean_for_index(content)
+    shingles = word_shingles(cleaned)
+    sim = simhash64(cleaned)
+    bands = simhash_bands(sim)
+
+    # Priority candidates: always scored (see module docstring).
     cand_ids = set()
     row = conn.execute(
         "SELECT id FROM atoms WHERE norm_hash = ? AND id != ?",
         (norm_hash, atom_id)).fetchall()
     cand_ids.update(r["id"] for r in row)
-    shingles = word_shingles(content)
-    if shingles:
-        placeholders = ",".join("?" * len(shingles))
-        rows = conn.execute(
-            "SELECT DISTINCT atom_id FROM atom_shingles WHERE shingle IN (%s)"
-            " AND atom_id != ?" % placeholders,
-            (*sorted(shingles), atom_id)).fetchall()
-        cand_ids.update(r["atom_id"] for r in rows)
-    sim = simhash64(content)
-    bands = simhash_bands(sim)
     rows = conn.execute(
         "SELECT atom_id FROM atom_simhash"
         " WHERE (b0 = ? OR b1 = ? OR b2 = ? OR b3 = ?) AND atom_id != ?",
         (*bands, atom_id)).fetchall()
     cand_ids.update(r["atom_id"] for r in rows)
+    priority_count = len(cand_ids)
 
+    # Shingle candidates, ranked by shared-shingle count; fill the
+    # exact-scoring set up to MAX_CANDIDATES.
+    room = MAX_CANDIDATES - priority_count
+    if shingles and room > 0:
+        placeholders = ",".join("?" * len(shingles))
+        rows = conn.execute(
+            "SELECT atom_id, COUNT(*) AS shared FROM atom_shingles"
+            " WHERE shingle IN (%s) AND atom_id != ?"
+            " GROUP BY atom_id ORDER BY shared DESC" % placeholders,
+            (*sorted(shingles), atom_id)).fetchall()
+        for r in rows:
+            if room <= 0:
+                break
+            if r["atom_id"] not in cand_ids:
+                cand_ids.add(r["atom_id"])
+                room -= 1
+
+    # One batched fetch for the whole scored set.
     out = []
-    for other_id in cand_ids:
-        r = conn.execute(
-            "SELECT content, norm_hash FROM atoms WHERE id = ?",
-            (other_id,)).fetchone()
-        if r is None:
-            continue
-        other_shingles = word_shingles(r["content"])
-        out.append({
-            "atom_id": other_id,
-            "jaccard": jaccard(shingles, other_shingles),
-            "hamming": hamming_distance(sim, simhash64(r["content"])),
-            "same_norm_hash": (r["norm_hash"] == norm_hash),
-        })
+    if cand_ids:
+        ids = sorted(cand_ids)
+        by_id = {}
+        for start in range(0, len(ids), 500):
+            chunk = ids[start:start + 500]
+            placeholders = ",".join("?" * len(chunk))
+            for r in conn.execute(
+                    "SELECT id, content, norm_hash FROM atoms"
+                    " WHERE id IN (%s)" % placeholders, chunk):
+                by_id[r["id"]] = r
+        for other_id in ids:
+            r = by_id.get(other_id)
+            if r is None:
+                continue
+            other_cleaned = clean_for_index(r["content"])
+            other_shingles = word_shingles(other_cleaned)
+            out.append({
+                "atom_id": other_id,
+                "jaccard": jaccard(shingles, other_shingles),
+                "hamming": hamming_distance(
+                    sim, simhash64(other_cleaned)),
+                "same_norm_hash": (r["norm_hash"] == norm_hash),
+            })
     out.sort(key=lambda c: (-c["jaccard"], c["hamming"]))
     return out
 

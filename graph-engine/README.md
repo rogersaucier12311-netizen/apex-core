@@ -150,6 +150,7 @@ python3 -m unittest discover -s tests -v   # tests
 # CLI (atoms.jsonl = one contract atom per line; --db is a global flag,
 # it goes BEFORE the subcommand)
 python3 -m graph_engine.cli --db graph.db build <atoms.jsonl>
+python3 -m graph_engine.cli --db graph.db build --store <agios_store.db>
 python3 -m graph_engine.cli --db graph.db neighbors <id>
 python3 -m graph_engine.cli --db graph.db path <from> <to>
 python3 -m graph_engine.cli --db graph.db chain <id1> <id2> ...
@@ -157,13 +158,16 @@ python3 -m graph_engine.cli --db graph.db chain <id1> <id2> ...
 
 `build` links atoms sharing a source and detects `duplicate_of` by
 identical `content_hash`, prints a JSON summary, and saves to SQLite.
+`build --store` reads the atoms from a one-store SQLite file instead
+of a JSONL file (Dec 8, 2026; a local SQLite read of the store's
+`atoms` table, proven equal to the JSONL build on the same atoms).
 `chain` materializes the composite atom, prints it, and saves the
 updated graph back.
 
-## Tests (20, all passing — 2026-12-01, Python 3.12.3)
+## Tests (24, all passing — 2026-12-08, Python 3.12.3)
 
 ```
-Ran 20 tests in 0.364s — OK
+Ran 24 tests in 4.040s — OK
 ```
 
 Proving: (a) deterministic edge sets across two builds from shuffled
