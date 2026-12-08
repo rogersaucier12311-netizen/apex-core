@@ -1,4 +1,4 @@
-# apex-core (private)
+# apex-core
 
 The private home of the AGIOS build. Working code only — nothing here is
 presented as finished V1 until it is tested running.
@@ -59,7 +59,8 @@ presented as finished V1 until it is tested running.
   graph core, explicitly not the full AAGE: deterministic typed edges,
   BFS/path/components, chains materialized as composite atoms with
   stable IDs, SQLite persistence with exact save/load round-trip.
-  20/20 tests pass.
+  24/24 tests pass. `build` also accepts `--store FILE` (Dec 8,
+  2026) to read atoms from a one-store file instead of a JSONL.
 - **`router-cascade/` — Router follow-ons (2026-12-02):** cascade routing
   with a verifier (cheapest first, escalate on rejection, max depth 3,
   30 s deadline), BM25 semantic bucketing over 170 exemplars
@@ -78,9 +79,13 @@ presented as finished V1 until it is tested running.
   single-file store with real foreign keys and a versioned, migratable
   schema, replacing the dual-db pair (N-04 approved 2026-12-02). The 37
   source files were re-extracted with the gated extractor v1.1 per
-  Roger's Q1 ruling (7,615 atoms, 0 quarantined, 0 drift). 32/32 tests
-  pass. Note: the ~280 MB store itself is not pushed (GitHub's 100 MB
-  limit) — rebuild it on demand from the migration code.
+  Roger's Q1 ruling (7,615 atoms, 0 quarantined, 0 drift). 44/44 tests
+  pass. The F2-decisions step (`apply-decisions`) and cutover
+  (`cutover` / `rollback`, `CANONICAL_STORE.json` pointer) are
+  implemented and tested (Dec 8, 2026, see
+  `one-store/CUTOVER_2026-12-08.md`) but NOT executed against the
+  staged store. Note: the ~280 MB store itself is not pushed (GitHub's
+  100 MB limit) — rebuild it on demand from the migration code.
 - **`triladderal/` — Tri-Ladderal binding skeleton, Step 4 (2026-12-02):**
   Oct 15 rulings canonical, definition parameterized pending Roger's
   family pick. 42/42 tests pass.
@@ -108,3 +113,110 @@ python3 -m agios.cli --db ./state/continuity.db health
 - No network calls, model calls, or external actions in the core.
 - Public proof-of-work lives in the separate public repo
   `proof-of-work`; this repo holds the key build pieces.
+
+## Working on this repo with an AI assistant
+
+This section is for any AI assistant (or human) picking up this repo
+cold. It is the short version; `AGENTS.md` and `docs/AI_ACCESS.md`
+are the fuller guides.
+
+### What this repo is
+
+`apex-core` is the private home of the AGIOS build: the working-code
+pieces of a modular, local-first AI integration platform (AGIOS /
+APEX), built from atomic units (DATA IN → SYNTHESIS → DATA OUT +
+HEALTH). Every module here is real, tested code — not a design doc
+and not a simulation. The router spine is XOVEI (Xenogenetic
+Optimized Value-Eigenvalue Integrator); "VIVO"/"VEVO" is historical
+terminology only.
+
+### Entry points
+
+- Start with this README's "What is in here" section: it describes
+  every module, its date, and its test count.
+- `handoff-core/` is the reference core (AGIOS Engineering Handoff
+  Core 0.1.0): the SQLite hash-linked event ledger, atom/task/graph
+  tables, advisory XOVEI routing profiles, and CLI. Read it first.
+- `xovei-router/` is the router scoring decision (C-728, XOVEI
+  Router Score v1.0). `calibration/` is the feedback loop that will
+  one day calibrate it — it is UNCALIBRATED (no real outcome data
+  yet) and stays that way until 30 real checked outcomes arrive.
+- `extractor/`, `dual-db/` / `one-store/`, `graph-engine/`,
+  `triladderal/`, `acls/`, `rre/`, `router-cascade/`,
+  `simulation/`, `resilience/`, `observability/`, `safe-run/`,
+  `shed-bridge/` are the remaining build pieces; see their own
+  `README.md` files.
+- `amacg/` is the AGIOS Multi-Agent Continuity Gateway, in progress.
+  It is the intended multi-agent access path to the continuity
+  mechanism (see below).
+
+### How to run the tests
+
+Every module has its own `tests/` directory, run the same way:
+
+```sh
+cd <module>
+python3 -m unittest discover -s tests -v
+```
+
+Core commands (from `handoff-core/`):
+
+```sh
+cd handoff-core
+python3 -m unittest discover -s tests -v
+python3 -m agios.cli --db ./state/continuity.db init
+python3 -m agios.cli --db ./state/continuity.db health
+```
+
+Test counts as of Dec 8, 2026: handoff-core 8/8, safe-run 10/10,
+xovei-router 30/30, calibration 35/35, extractor 26/26, dual-db
+10/10, graph-engine 24/24, router-cascade 22/22, simulation 42/42,
+resilience 26/26, observability 8/8, one-store 44/44, triladderal
+42/42, acls 35/35, rre 79/79, shed-bridge 81/81.
+
+### V1 status — stated honestly
+
+V1 is NOT working end-to-end as a single system yet. Every major
+piece exists as tested code, but the pieces are not yet integrated
+into one running V1. Do not present this repo as finished V1. The
+V1 build plan lives outside this repo at
+`~/workspace/goals/agios-v1-core-build/V1_BUILD_PLAN_2026-12-01.md`
+(on the owner's machine, not in git).
+
+### Where continuity state lives
+
+Continuity state (workstreams, tasks, hash-chained events,
+checkpoints, source and artifact registries) lives in Supabase
+project **AGIOS-CONTINUITY-CORE**, project ref
+`fvdwdwpdlmicqdrxmijd`, `agios` schema — 6 tables, 188 rows as of
+Dec 7, 2026. All 6 tables have RLS deny-all: only the service role
+can read/write. No production schema, RLS, auth, or deployment
+changes without the owner's specific approval. No keys, tokens, or
+secrets go in any file in this repo — the project ref above is
+fine; credentials are not.
+
+The AMACG gateway (`amacg/`, in progress) is the intended
+multi-agent access path to that continuity mechanism, so that
+approved AI assistants can read and contribute to the same
+continuity state. Findings and new implementation tasks go into
+the continuity mechanism, not into ad-hoc notes.
+
+### This repo's visibility — public TEMPORARILY, revert to private
+
+**Current status (Roger-directed, Dec 8, 2026): this repo is
+PUBLIC temporarily, so AIs can read it.** It is being made public
+now for AI access only.
+
+**Pending step — do not skip: revert apex-core to private once
+the AI-access work is working.** That revert is Roger-directed
+and explicit. After the revert, the repo is private again, and
+ChatGPT (or another AI) can reach it only by one of these two
+routes — both the owner's decision, not yours and not any
+assistant's:
+
+1. **Connect GitHub inside ChatGPT** — Settings → Apps/Connectors
+   → GitHub, authorizing this repo; or
+2. **Make the repo public** (again, only if the owner directs it).
+
+Do not change repo visibility yourself, and do not ask for
+credentials. See `docs/AI_ACCESS.md` for the full step-by-step.
