@@ -68,6 +68,11 @@ def seeded_conn():
     conn.row_factory = sqlite3.Row
     load_schema(conn)
     seed_mirror(conn)
+    # Operation-unit tests deliberately tamper with seeded rows to verify
+    # detection and refusal paths; schema immutability is tested in test_mirror.
+    for trigger in ("continuity_events_immutable_update","continuity_events_immutable_delete",
+                    "checkpoints_immutable_update","checkpoints_immutable_delete"):
+        conn.execute("DROP TRIGGER IF EXISTS "+trigger)
     ensure_registry_tables(conn)
     ensure_operations_tables(conn)
     ensure_audit_tables(conn)
@@ -83,15 +88,15 @@ def seeded_conn():
     return conn
 
 
-def insert_task(conn, task_id, workstream="AGIOS_CORE", status="open",
-                priority="high", depends_on=None, title="Test task",
+def insert_task(conn, task_id, workstream="AGIOS_CORE", status="planned",
+                priority=50, depends_on=None, title="Test task",
                 updated_at="2026-12-07T00:00:00+00:00"):
     conn.execute(
         "INSERT INTO tasks (task_id, workstream_id, parent_task_id,"
         " title, objective, status, priority, execution_lane,"
         " build_level, depends_on, acceptance_criteria, evidence,"
         " metadata, created_at, updated_at)"
-        " VALUES (?, ?, NULL, ?, ?, ?, ?, 'lane-a', '1', ?, '{}', '{}',"
+        " VALUES (?, ?, NULL, ?, ?, ?, ?, 'lane-a', 'atomic', ?, '[]', '[]',"
         " '{}', '2026-12-07T00:00:00+00:00', ?)",
         (task_id, workstream, title, "test objective", status, priority,
          canonical_json(depends_on or []), updated_at))
