@@ -33,7 +33,7 @@ jobs:
         working-directory: graph-engine
         env:
           PYTHONPATH: ${{ github.workspace }}/graph-engine:${{ github.workspace }}/one-store
-        run: python -m unittest discover -s tests -p 'test_one_store.py' -v
+        run: python -m unittest discover -s tests -v
       - name: Test canonical one-store
         working-directory: one-store
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -p 'test_one_store.py' -v
