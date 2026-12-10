@@ -181,6 +181,12 @@ EVENT_TYPE_VOCABULARY = frozenset((
 PROPOSABLE_TASK_FIELDS = frozenset((
     "status", "evidence", "metadata", "acceptance_criteria",
 ))
+# These values are pinned to the live agios.tasks CHECK contract.
+TASK_STATUSES = frozenset((
+    "backlog", "planned", "ready", "active", "blocked",
+    "verification", "completed", "deferred",
+))
+BUILD_LEVELS = frozenset(("atomic", "module", "service", "node", "workflow", "system"))
 
 # Proposal statuses (§1.4).
 PROPOSAL_OPEN = "open"
@@ -906,16 +912,16 @@ def task_discover(conn, agent_id, **params):
             _require_workstream(conn, workstream_id)
         if status is not None:
             _as_str(status, "status")
+            if status not in TASK_STATUSES:
+                raise _ValidationError("status must be one of the canonical task statuses")
         if priority is not None:
-            _as_str(priority, "priority")
+            priority = _as_int(priority, "priority", minimum=0, maximum=100)
         if execution_lane is not None:
             _as_str(execution_lane, "execution_lane")
         if build_level is not None:
-            if isinstance(build_level, bool) or not isinstance(
-                    build_level, (int, str)):
-                raise _ValidationError(
-                    "build_level must be an integer or a string")
-            build_level = str(build_level)
+            build_level = _as_str(build_level, "build_level")
+            if build_level not in BUILD_LEVELS:
+                raise _ValidationError("build_level must be one of the canonical build levels")
         _as_bool(ready_only, "ready_only")
     except _ValidationError as exc:
         return _deny(conn, agent_id, operation, audit_id,
@@ -1083,8 +1089,12 @@ def _validate_proposed_change(change):
                 "proposed_change may not touch %r" % (field,))
         if field == "status":
             _as_str(value, "proposed_change.status")
-        else:
-            _as_dict(value, "proposed_change.%s" % (field,))
+            if value not in TASK_STATUSES:
+                raise _ValidationError("proposed_change.status must be one of the canonical task statuses")
+        elif field in ("evidence", "acceptance_criteria"):
+            _as_list(value, "proposed_change.%s" % (field,))
+        elif field == "metadata":
+            _as_dict(value, "proposed_change.metadata")
     return change
 
 
@@ -1182,7 +1192,7 @@ def finding_register(conn, agent_id, **params):
                     (artifact_id, artifact["artifact_name"],
                      artifact["artifact_type"], artifact["version"],
                      workstream_id, artifact.get("storage_uri"),
-                     artifact.get("content_hash"), "proposed",
+                     artifact.get("content_hash"), "draft",
                      canonical_json(artifact.get("derived_from", [])),
                      canonical_json({"finding_agent": agent_id}), now))
             event = _append_event(
@@ -1418,7 +1428,13 @@ def task_update_apply(conn, agent_id, **params):
         return _err("not_found",
                     "proposal target task %r no longer exists" % (task_id,),
                     audit_id, 404)
-    proposed_change = _safe_json(proposal["proposed_change"], {})
+    try:
+        proposed_change = _validate_proposed_change(
+            _safe_json(proposal["proposed_change"], {}))
+    except _ValidationError as exc:
+        return _deny(conn, agent_id, operation, audit_id,
+                     "invalid_stored_proposal", str(exc), 400,
+                     "validation_failed")
     now = _now()
     if (decision == "approved"
             and _task_changed_since_proposal(task, proposal,
