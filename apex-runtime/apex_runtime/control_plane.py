@@ -54,7 +54,7 @@ class ControlPlane:
                 manifest_hash TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('registered','suspended','revoked')),
                 registered_at INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS tasks(
-                task_id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, request_hash TEXT NOT NULL,
+                task_id TEXT PRIMARY KEY, canonical_task_ref TEXT, idempotency_key TEXT UNIQUE, request_hash TEXT NOT NULL,
                 title TEXT NOT NULL, lane TEXT NOT NULL, status TEXT NOT NULL, actor_id TEXT NOT NULL,
                 plan_json TEXT NOT NULL, plan_hash TEXT NOT NULL, classification TEXT NOT NULL,
                 created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1);
@@ -85,6 +85,11 @@ class ControlPlane:
                 BEGIN SELECT RAISE(ABORT, 'append-only control event ledger'); END;
             INSERT OR IGNORE INTO schema_migrations(version,applied_at) VALUES(1,unixepoch());
             """)
+            task_columns={row["name"] for row in db.execute("PRAGMA table_info(tasks)")}
+            if "canonical_task_ref" not in task_columns:
+                db.execute("ALTER TABLE tasks ADD COLUMN canonical_task_ref TEXT")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS tasks_canonical_task_ref_uq ON tasks(canonical_task_ref) WHERE canonical_task_ref IS NOT NULL")
+            db.execute("INSERT OR IGNORE INTO schema_migrations(version,applied_at) VALUES(2,unixepoch())")
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA journal_mode=WAL")
 
@@ -204,7 +209,7 @@ class ControlPlane:
 
     def create_task(self, task_id: str, title: str, lane: str, actor_id: str, plan: dict,
                     classification: str="internal", dependencies: tuple[str,...]=(),
-                    idempotency_key: str|None=None, now: int|None=None):
+                    idempotency_key: str|None=None, canonical_task_ref: str|None=None, now: int|None=None):
         timestamp=int(time.time()) if now is None else int(now)
         if not all((task_id,title,lane,actor_id)): raise ValueError("task identity, title, lane and actor are required")
         if not isinstance(plan,dict): raise ValueError("task plan must be a JSON object")
@@ -212,7 +217,7 @@ class ControlPlane:
             raise ValueError("unsupported data classification")
         plan_body=canonical_json(plan); plan_hash=hashlib.sha256(plan_body.encode()).hexdigest()
         request={"task_id":task_id,"title":title,"lane":lane,"actor_id":actor_id,"plan":plan,
-                 "classification":classification,"dependencies":sorted(set(dependencies))}
+                 "classification":classification,"dependencies":sorted(set(dependencies)),"canonical_task_ref":canonical_task_ref}
         request_hash=digest_json(request)
         with self._tx() as db:
             self._principal(db,actor_id,{"owner","operator"})
@@ -224,9 +229,9 @@ class ControlPlane:
             if db.execute("SELECT 1 FROM tasks WHERE task_id=?",(task_id,)).fetchone(): raise ConflictError("task_id already exists")
             for dep in set(dependencies):
                 if not db.execute("SELECT 1 FROM tasks WHERE task_id=?",(dep,)).fetchone(): raise NotFoundError(f"dependency task not found: {dep}")
-            db.execute("""INSERT INTO tasks(task_id,idempotency_key,request_hash,title,lane,status,actor_id,plan_json,plan_hash,classification,created_at,updated_at)
-                          VALUES(?,?,?,?,?,'queued',?,?,?,?,?,?)""",
-                       (task_id,idempotency_key,request_hash,title,lane,actor_id,plan_body,plan_hash,classification,timestamp,timestamp))
+            db.execute("""INSERT INTO tasks(task_id,canonical_task_ref,idempotency_key,request_hash,title,lane,status,actor_id,plan_json,plan_hash,classification,created_at,updated_at)
+                          VALUES(?,?,?,?,?,?,'queued',?,?,?,?,?,?)""",
+                       (task_id,canonical_task_ref,idempotency_key,request_hash,title,lane,actor_id,plan_body,plan_hash,classification,timestamp,timestamp))
             for dep in sorted(set(dependencies)): db.execute("INSERT INTO task_dependencies VALUES(?,?)",(task_id,dep))
             self._event(db,"task.created",actor_id,task_id,{"request_hash":request_hash,"plan_hash":plan_hash,"dependencies":sorted(set(dependencies))},timestamp)
             db.execute("INSERT INTO outbox VALUES(?,?,?, ?, ?, NULL)",(str(uuid.uuid4()),"task.created",task_id,canonical_json({"task_id":task_id,"status":"queued"}),timestamp))
