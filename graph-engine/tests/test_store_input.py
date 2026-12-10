@@ -22,18 +22,15 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, str(Path.home() / "workspace" / "github-apex-core"
-                       / "one-store"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "one-store"))
 
 import one_store
 from graph_engine.persistence import load as load_graph
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
-# /tmp is a 512 MB tmpfs on this VM — keep test temp dirs on the
-# workspace disk (same pattern as the one-store suite).
-TEST_TMP_ROOT = Path.home() / "workspace" / ".one-store-test-tmp"
-TEST_TMP_ROOT.mkdir(parents=True, exist_ok=True)
+# Use the platform temporary directory so this suite runs in CI and locally.
+TEST_TMP_ROOT = None
 
 
 def fixture_atoms():
@@ -67,7 +64,7 @@ def fixture_atoms():
 class TestStoreInput(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(
-            prefix="ge-store-", dir=str(TEST_TMP_ROOT))
+            prefix="ge-store-")
         self.dir = Path(self.tmp.name)
         self.atoms = fixture_atoms()
         self.jsonl = str(self.dir / "atoms.jsonl")
