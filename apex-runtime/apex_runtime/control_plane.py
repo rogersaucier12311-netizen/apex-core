@@ -227,6 +227,8 @@ class ControlPlane:
                     if old["request_hash"]!=request_hash: raise ConflictError("idempotency key reused with a different request")
                     return old["task_id"]
             if db.execute("SELECT 1 FROM tasks WHERE task_id=?",(task_id,)).fetchone(): raise ConflictError("task_id already exists")
+            if canonical_task_ref and db.execute("SELECT 1 FROM tasks WHERE canonical_task_ref=?",(canonical_task_ref,)).fetchone():
+                raise ConflictError("canonical task reference is already mapped to a local runtime task")
             for dep in set(dependencies):
                 if not db.execute("SELECT 1 FROM tasks WHERE task_id=?",(dep,)).fetchone(): raise NotFoundError(f"dependency task not found: {dep}")
             db.execute("""INSERT INTO tasks(task_id,canonical_task_ref,idempotency_key,request_hash,title,lane,status,actor_id,plan_json,plan_hash,classification,created_at,updated_at)
