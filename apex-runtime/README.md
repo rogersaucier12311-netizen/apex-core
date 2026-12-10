@@ -15,7 +15,7 @@ Its goal is to coordinate model-backed and deterministic workers across local ma
 | Persistent SQLite local runtime control plane (principals, local task queue with canonical AGIOS task reference, dependencies, workers, environments, leases, approvals, outbox, event ledger) | Implemented and tested; no execution adapters |
 | Deterministic policy kernel | Implemented and tested |
 | SQLite hash-linked audit journal | Implemented and tested |
-| Test suite | 46/46 passed in GitHub Actions (Python 3.12); 43/43 was the prior verified run before the latest 3 regression tests |
+| Test suite | 47/47 passed in GitHub Actions (Python 3.12); 47/47 is the latest verified Python 3.12 run |
 | OS-enforced sandbox adapters | Not implemented |
 | Model/provider adapters | Not implemented |
 | Real worker execution/scheduling | Not implemented |
