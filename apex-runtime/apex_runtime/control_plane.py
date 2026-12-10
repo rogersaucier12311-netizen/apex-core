@@ -225,6 +225,7 @@ class ControlPlane:
         nonce=str(uuid.uuid4())
         with self._tx() as db:
             self._principal(db,approver_id,{"owner","approver"})
+            self._principal(db,actor_id,{"worker","operator"})
             task=db.execute("SELECT plan_hash,status FROM tasks WHERE task_id=?",(task_id,)).fetchone()
             if not task: raise NotFoundError("task not found")
             if task["status"] not in {"awaiting_approval","planned"}: raise ConflictError("task is not in an approval-eligible state")
@@ -237,6 +238,8 @@ class ControlPlane:
     def consume_approval(self, approval_id: str, actor_id: str, operation: str, target: str,
                          plan_hash: str, policy_version: str, environment_id: str, now: int|None=None):
         timestamp=int(time.time()) if now is None else int(now)
+        expired=False
+        result=None
         with self._tx() as db:
             self._principal(db,actor_id,{"owner","operator","worker"})
             row=db.execute("SELECT * FROM approvals WHERE approval_id=?",(approval_id,)).fetchone()
@@ -247,12 +250,54 @@ class ControlPlane:
                    and row["expires_at"]>=timestamp)
             if not exact:
                 if row["status"]=="pending" and row["expires_at"]<timestamp:
-                    db.execute("UPDATE approvals SET status='expired' WHERE approval_id=?",(approval_id,))
+                    db.execute("UPDATE approvals SET status='expired' WHERE approval_id=? AND status='pending'",(approval_id,))
                     self._event(db,"approval.expired","system",approval_id,{},timestamp)
-                raise AuthorizationError("approval is expired, consumed, revoked, or not bound to this exact actor/action/plan/policy/environment")
-            db.execute("UPDATE approvals SET status='consumed' WHERE approval_id=? AND status='pending'",(approval_id,))
-            self._event(db,"approval.consumed",actor_id,approval_id,{"operation":operation,"target":target,"plan_hash":plan_hash},timestamp)
-            return {"approved":True,"approval_id":approval_id,"task_id":row["task_id"],"approver_id":row["approver_id"]}
+                    expired=True
+                else:
+                    raise AuthorizationError("approval is consumed, revoked, or not bound to this exact actor/action/plan/policy/environment")
+            else:
+                cur=db.execute("UPDATE approvals SET status='consumed' WHERE approval_id=? AND status='pending'",(approval_id,))
+                if cur.rowcount!=1: raise ConflictError("approval was concurrently consumed")
+                self._event(db,"approval.consumed",actor_id,approval_id,{"operation":operation,"target":target,"plan_hash":plan_hash},timestamp)
+                result={"approved":True,"approval_id":approval_id,"task_id":row["task_id"],"approver_id":row["approver_id"]}
+        if expired: raise AuthorizationError("approval expired")
+        return result
+
+    def acquire_worker_lease(self, lease_id: str, worker_id: str, task_id: str, environment_id: str,
+                             required_capabilities: set[str], ttl_seconds: int, actor_id: str, now: int|None=None):
+        timestamp=int(time.time()) if now is None else int(now)
+        if ttl_seconds<1 or ttl_seconds>86400: raise ValueError("lease TTL must be 1..86400 seconds")
+        with self._tx() as db:
+            self._principal(db,actor_id,{"owner","operator"})
+            worker=db.execute("SELECT manifest_json,status FROM workers WHERE worker_id=?",(worker_id,)).fetchone()
+            env=db.execute("SELECT manifest_json,status FROM environments WHERE environment_id=?",(environment_id,)).fetchone()
+            task=db.execute("SELECT status FROM tasks WHERE task_id=?",(task_id,)).fetchone()
+            if not worker or worker["status"]!="registered": raise AuthorizationError("worker is not registered and active")
+            if not env or env["status"]!="registered": raise AuthorizationError("environment is not registered and active")
+            if not task or task["status"]!="ready": raise ConflictError("task must be ready before a worker lease is issued")
+            worker_manifest=json.loads(worker["manifest_json"])
+            env_manifest=json.loads(env["manifest_json"])
+            capabilities=set(worker_manifest.get("capabilities",[]))
+            if not required_capabilities.issubset(capabilities): raise AuthorizationError("worker capability manifest does not authorize this lease")
+            allowed_envs=set(worker_manifest.get("allowed_environments",[]))
+            if allowed_envs and env_manifest.get("kind") not in allowed_envs: raise AuthorizationError("worker is not authorized for this environment kind")
+            limits=worker_manifest.get("limits",{})
+            max_leases=int(limits.get("max_concurrent_leases",1))
+            db.execute("UPDATE worker_leases SET status='expired' WHERE status='active' AND expires_at<?",(timestamp,))
+            active=db.execute("SELECT COUNT(*) FROM worker_leases WHERE worker_id=? AND status='active'",(worker_id,)).fetchone()[0]
+            if active>=max_leases: raise ConflictError("worker concurrency limit reached")
+            db.execute("INSERT INTO worker_leases VALUES(?,?,?,?,?,?,'active')",(lease_id,worker_id,task_id,environment_id,timestamp,timestamp+ttl_seconds))
+            self._event(db,"worker.lease_issued",actor_id,lease_id,{"worker_id":worker_id,"task_id":task_id,"environment_id":environment_id,"capabilities":sorted(required_capabilities),"expires_at":timestamp+ttl_seconds},timestamp)
+            db.execute("UPDATE tasks SET status='leased',updated_at=?,version=version+1 WHERE task_id=? AND status='ready'",(timestamp,task_id))
+        return {"lease_id":lease_id,"expires_at":timestamp+ttl_seconds}
+
+    def release_worker_lease(self, lease_id: str, actor_id: str, now: int|None=None):
+        timestamp=int(time.time()) if now is None else int(now)
+        with self._tx() as db:
+            self._principal(db,actor_id,{"owner","operator","worker"})
+            cur=db.execute("UPDATE worker_leases SET status='released' WHERE lease_id=? AND status='active'",(lease_id,))
+            if cur.rowcount!=1: raise ConflictError("active worker lease not found")
+            self._event(db,"worker.lease_released",actor_id,lease_id,{},timestamp)
 
     def get_task(self, task_id: str):
         with self._db() as db:
