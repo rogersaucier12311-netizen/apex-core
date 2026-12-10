@@ -64,6 +64,7 @@ class ControlPlaneTests(unittest.TestCase):
         with self.assertRaises(ConflictError):
             self.cp.acquire_worker_lease("lease-2","worker:review:v1","task-2","env:worktree:v1",{"read"},60,"operator-1",now=16)
         self.cp.release_worker_lease("lease-1","operator-1",now=17)
+        self.assertEqual(self.cp.get_task("task-1")["status"],"ready")
     def test_approval_is_exact_plan_and_one_time(self):
         self.task(plan={"operation":"git_push","commit":"abc123"})
         plan_hash=self.cp.get_task("task-1")["plan_hash"]
@@ -109,6 +110,22 @@ class ControlPlaneTests(unittest.TestCase):
         self.cp.transition_task("restricted-task","ready","operator-1","ready",now=12)
         with self.assertRaises(AuthorizationError):
             self.cp.acquire_worker_lease("lease-r","worker:review:v1","restricted-task","env:worktree:v1",{"read"},60,"operator-1",now=13)
+    def test_expired_lease_requeues_task(self):
+        self.task("task-expire")
+        self.cp.transition_task("task-expire","planned","operator-1","plan",now=11)
+        self.cp.transition_task("task-expire","ready","operator-1","ready",now=12)
+        self.cp.acquire_worker_lease("lease-expire","worker:review:v1","task-expire","env:worktree:v1",{"read"},1,"operator-1",now=13)
+        self.task("task-next")
+        self.cp.transition_task("task-next","planned","operator-1","plan",now=14)
+        self.cp.transition_task("task-next","ready","operator-1","ready",now=15)
+        self.cp.acquire_worker_lease("lease-next","worker:review:v1","task-next","env:worktree:v1",{"read"},60,"operator-1",now=15)
+        self.assertEqual(self.cp.get_task("task-expire")["status"],"ready")
+    def test_environment_kind_allowlist(self):
+        with self.assertRaises(ValueError):
+            self.cp.register_environment("env:unknown","unknown",{"sandbox_enforced":True,"network_mode":"deny"},"owner-1")
+    def test_worker_manifest_must_be_typed_object(self):
+        with self.assertRaises(ValueError):
+            self.cp.register_worker("worker:bad:v1","1",{"capabilities":"read"},"owner-1")
     def test_audit_chain_and_outbox(self):
         self.task()
         self.assertTrue(self.cp.verify()["valid"])
