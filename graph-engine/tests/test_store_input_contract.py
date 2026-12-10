@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, str(Path.home() / "workspace" / "github-apex-core" / "one-store"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "one-store"))
 
 import one_store
 from graph_engine.linking import build_graph
@@ -70,7 +70,7 @@ class TestOneStoreContractInput(unittest.TestCase):
         self.assertTrue(graph.has_edge(a, b, "next_in_source"))
         self.assertFalse(graph.has_edge(b, c, "next_in_source"))
         self.assertFalse(graph.has_edge(c, a, "next_in_source"))
-        self.assertTrue(graph.has_edge(b, a, "supersedes") is False)
+        self.assertTrue(graph.has_edge(a, b, "same_source"))
 
     def test_canonical_typed_links_are_importable(self):
         store, links = load_one_store(str(self.db))
