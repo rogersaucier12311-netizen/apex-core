@@ -151,10 +151,21 @@ class ControlPlane:
             self._event(db,"principal.revoked",owner_id,principal_id,{},timestamp)
 
     def register_worker(self, worker_id: str, version: str, manifest: dict, actor_id: str, now: int|None=None):
-        timestamp=int(time.time()) if now is None else int(now); body=canonical_json(manifest); h=hashlib.sha256(body.encode()).hexdigest()
+        timestamp=int(time.time()) if now is None else int(now)
+        if not isinstance(manifest,dict): raise ValueError("worker manifest must be an object")
+        body=canonical_json(manifest); h=hashlib.sha256(body.encode()).hexdigest()
         capabilities=manifest.get("capabilities",[])
+        allowed_envs=manifest.get("allowed_environments",[])
+        allowed_classes=manifest.get("allowed_classifications",["public","internal"])
+        limits=manifest.get("limits",{})
         if not isinstance(capabilities,list) or not all(isinstance(x,str) for x in capabilities):
             raise ValueError("worker capabilities must be a list of strings")
+        if not isinstance(allowed_envs,list) or not all(isinstance(x,str) for x in allowed_envs):
+            raise ValueError("allowed_environments must be a list of strings")
+        if not isinstance(allowed_classes,list) or not all(isinstance(x,str) for x in allowed_classes):
+            raise ValueError("allowed_classifications must be a list of strings")
+        if not isinstance(limits,dict): raise ValueError("worker limits must be an object")
+        if int(limits.get("max_concurrent_leases",1))<1: raise ValueError("worker concurrency limit must be positive")
         if manifest.get("can_approve") or manifest.get("can_change_policy") or set(capabilities) & {"approve","policy_admin","identity_admin","audit_admin"}:
             raise AuthorizationError("worker manifests cannot grant approval, policy, identity, or audit authority")
         with self._tx() as db:
@@ -168,7 +179,10 @@ class ControlPlane:
         return h
 
     def register_environment(self, environment_id: str, kind: str, manifest: dict, actor_id: str, now: int|None=None):
-        timestamp=int(time.time()) if now is None else int(now); body=canonical_json(manifest); h=hashlib.sha256(body.encode()).hexdigest()
+        timestamp=int(time.time()) if now is None else int(now)
+        if not isinstance(manifest,dict): raise ValueError("environment manifest must be an object")
+        if kind not in {"local","worktree","container","wsl2","remote","cloud","edge"}: raise ValueError("unsupported environment kind")
+        body=canonical_json(manifest); h=hashlib.sha256(body.encode()).hexdigest()
         if not manifest.get("sandbox_enforced",False): raise AuthorizationError("environment requires attested OS/runtime sandbox enforcement")
         if manifest.get("privileged",False): raise AuthorizationError("privileged execution environments are prohibited")
         network_mode=manifest.get("network_mode","deny")
@@ -193,6 +207,7 @@ class ControlPlane:
                     idempotency_key: str|None=None, now: int|None=None):
         timestamp=int(time.time()) if now is None else int(now)
         if not all((task_id,title,lane,actor_id)): raise ValueError("task identity, title, lane and actor are required")
+        if not isinstance(plan,dict): raise ValueError("task plan must be a JSON object")
         if classification not in {"public","internal","confidential","restricted","regulated","secret"}:
             raise ValueError("unsupported data classification")
         plan_body=canonical_json(plan); plan_hash=hashlib.sha256(plan_body.encode()).hexdigest()
@@ -246,6 +261,8 @@ class ControlPlane:
             if not task: raise NotFoundError("task not found")
             if task["status"] not in {"awaiting_approval","planned"}: raise ConflictError("task is not in an approval-eligible state")
             if task["plan_hash"]!=plan_hash: raise ConflictError("approval plan hash does not match the registered task plan")
+            env=db.execute("SELECT status FROM environments WHERE environment_id=?",(environment_id,)).fetchone()
+            if not env or env["status"]!="registered": raise AuthorizationError("approval environment is not registered and active")
             db.execute("""INSERT INTO approvals VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')""",
                        (approval_id,task_id,approver_id,actor_id,operation,target,plan_hash,policy_version,environment_id,rationale,nonce,timestamp,timestamp+ttl_seconds))
             self._event(db,"approval.issued",approver_id,approval_id,{"task_id":task_id,"actor_id":actor_id,"operation":operation,"target":target,"plan_hash":plan_hash,"policy_version":policy_version,"environment_id":environment_id,"expires_at":timestamp+ttl_seconds},timestamp)
@@ -306,7 +323,11 @@ class ControlPlane:
             allowed_classes=set(worker_manifest.get("allowed_classifications",["public","internal"]))
             if task_class not in allowed_classes: raise AuthorizationError("worker is not authorized for this task classification")
             max_leases=int(limits.get("max_concurrent_leases",1))
-            db.execute("UPDATE worker_leases SET status='expired' WHERE status='active' AND expires_at<?",(timestamp,))
+            expired_leases=db.execute("SELECT lease_id,task_id FROM worker_leases WHERE status='active' AND expires_at<?",(timestamp,)).fetchall()
+            for expired_lease in expired_leases:
+                db.execute("UPDATE worker_leases SET status='expired' WHERE lease_id=? AND status='active'",(expired_lease["lease_id"],))
+                cur=db.execute("UPDATE tasks SET status='ready',updated_at=?,version=version+1 WHERE task_id=? AND status='leased'",(timestamp,expired_lease["task_id"]))
+                self._event(db,"worker.lease_expired","system",expired_lease["lease_id"],{"task_id":expired_lease["task_id"],"task_requeued":cur.rowcount==1},timestamp)
             active=db.execute("SELECT COUNT(*) FROM worker_leases WHERE worker_id=? AND status='active'",(worker_id,)).fetchone()[0]
             if active>=max_leases: raise ConflictError("worker concurrency limit reached")
             db.execute("INSERT INTO worker_leases VALUES(?,?,?,?,?,?,'active')",(lease_id,worker_id,task_id,environment_id,timestamp,timestamp+ttl_seconds))
@@ -318,9 +339,11 @@ class ControlPlane:
         timestamp=int(time.time()) if now is None else int(now)
         with self._tx() as db:
             self._principal(db,actor_id,{"owner","operator","worker"})
-            cur=db.execute("UPDATE worker_leases SET status='released' WHERE lease_id=? AND status='active'",(lease_id,))
-            if cur.rowcount!=1: raise ConflictError("active worker lease not found")
-            self._event(db,"worker.lease_released",actor_id,lease_id,{},timestamp)
+            row=db.execute("SELECT task_id FROM worker_leases WHERE lease_id=? AND status='active'",(lease_id,)).fetchone()
+            if not row: raise ConflictError("active worker lease not found")
+            db.execute("UPDATE worker_leases SET status='released' WHERE lease_id=? AND status='active'",(lease_id,))
+            cur=db.execute("UPDATE tasks SET status='ready',updated_at=?,version=version+1 WHERE task_id=? AND status='leased'",(timestamp,row["task_id"]))
+            self._event(db,"worker.lease_released",actor_id,lease_id,{"task_id":row["task_id"],"task_requeued":cur.rowcount==1},timestamp)
 
     def get_task(self, task_id: str):
         with self._db() as db:
