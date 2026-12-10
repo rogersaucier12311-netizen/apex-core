@@ -198,7 +198,8 @@ def load_one_store(path):
                 )
             links.append({
                 "from_atom": row["from_atom"], "to_atom": row["to_atom"],
-                "relation": relation, "source_relation": row["relation"],\n                "created_at": row["created_at"],
+                "relation": relation, "source_relation": row["relation"],
+                "created_at": row["created_at"],
                 "origin": "one_store.links",
             })
 
