@@ -28,13 +28,17 @@ class TestOneStoreContractInput(unittest.TestCase):
                 "run-1", "2026-12-01T00:00:00Z", source_offset=10,
                 extractor_version="extractor/test", confidence=0.91),
             one_store.make_atom("second evidence", "note", "source.md", sha,
-                "run-1", "2026-12-01T00:00:01Z", source_offset=20,
+                "run-1", "2026-12-01T00:00:01Z", source_offset=10,
                 extractor_version="extractor/test", confidence=0.82),
             one_store.make_atom("unknown position", "note", "source.md", sha,
                 "run-1", "2026-12-01T00:00:02Z", source_offset=None,
                 supersedes=None, extractor_version="extractor/test",
                 confidence=0.75),
         ]
+        atoms.append(one_store.make_atom(
+            "different source same path", "note", "source.md", "b" * 64,
+            "run-2", "2026-12-01T00:00:03Z", source_offset=15,
+            extractor_version="extractor/test", confidence=0.7))
         with self.jsonl.open("w", encoding="utf-8") as fh:
             for atom in atoms:
                 fh.write(json.dumps(atom, sort_keys=True) + "\n")
@@ -70,10 +74,13 @@ class TestOneStoreContractInput(unittest.TestCase):
     def test_next_in_source_is_offset_ordered_and_null_is_not_guessed(self):
         store, links = load_one_store(str(self.db))
         graph = build_graph(store)
-        a, b, c = [atom["id"] for atom in self.atoms]
-        self.assertTrue(graph.has_edge(a, b, "next_in_source"))
+        a, b, c, d = [atom["id"] for atom in self.atoms]
+        ordered_tie = sorted([a, b])
+        self.assertTrue(graph.has_edge(
+            ordered_tie[0], ordered_tie[1], "next_in_source"))
         self.assertFalse(graph.has_edge(b, c, "next_in_source"))
         self.assertFalse(graph.has_edge(c, a, "next_in_source"))
+        self.assertFalse(graph.has_edge(a, d, "next_in_source"))
         same_source_edges = graph.edges("same_source")
         self.assertEqual(len(same_source_edges), 2)
         self.assertTrue(all(
@@ -82,6 +89,25 @@ class TestOneStoreContractInput(unittest.TestCase):
             for frm, to, _relation in same_source_edges
         ))
 
+    def test_unknown_schema_version_fails_closed(self):
+        with sqlite3.connect(self.db) as conn:
+            conn.execute("UPDATE schema_meta SET value=? WHERE key=?",
+                         ("onestore-999", "schema_version"))
+            conn.commit()
+        with self.assertRaises(OneStoreAdapterError):
+            load_one_store(str(self.db))
+
+    def test_orphan_link_fails_closed(self):
+        with sqlite3.connect(self.db) as conn:
+            conn.execute("PRAGMA foreign_keys=OFF")
+            conn.execute(
+                "INSERT INTO links(from_atom,to_atom,relation,created_at) "
+                "VALUES(?,?,?,?)",
+                (self.atoms[0]["id"], "atom_missing000000", "related",
+                 "2026-12-01T00:00:05Z"))
+            conn.commit()
+        with self.assertRaises(OneStoreAdapterError):
+            load_one_store(str(self.db))
     def test_unknown_canonical_relation_fails_closed(self):
         with sqlite3.connect(self.db) as conn:
             conn.execute(
