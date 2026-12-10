@@ -104,4 +104,24 @@ def build_graph(store, relations=("same_source", "next_in_source",
         target = atom.get("supersedes")
         if target:
             graph.add_edge(atom["id"], target, "supersedes")
+    # Record derivation lineage as first-class edge provenance. These are
+    # model-derived assertions, not source-stated facts.
+    for frm, to, relation in graph.edges():
+        if graph.edge_provenance(frm, to, relation):
+            continue
+        source_atom = graph.get_atom(frm)
+        provenance = {
+            "assertion_type": "source_stated" if relation == "supersedes" else "inferred",
+            "origin": "atom.supersedes" if relation == "supersedes" else "graph_engine.linking",
+            "method_version": "agios-graph-link-rules/1",
+            "evidence": {
+                "from_atom": frm, "to_atom": to, "relation": relation,
+                "source_sha256": source_atom.get("source_sha256"),
+                "source_path": source_atom.get("source_path"),
+                "source_offset": source_atom.get("source_offset"),
+            },
+            "confidence": None,
+            "validation_state": "unreviewed",
+        }
+        graph.add_edge(frm, to, relation, provenance=provenance)
     return graph
