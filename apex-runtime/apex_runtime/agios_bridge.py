@@ -17,9 +17,10 @@ WRITE_OPERATIONS = frozenset({
     "handoff.accept", "handoff.complete", "storage.replicate",
     "storage.snapshot",
 })
-CONTINUITY_MUTATIONS = frozenset({
-    "event.append", "checkpoint.create", "storage.replicate", "storage.snapshot",
-})
+# Every current AMACG write path records or changes canonical continuity state.
+# Keep all writes behind the independent CIPS gate until the authenticated
+# append gateway and integrity controls are production-verified.
+CONTINUITY_MUTATIONS = WRITE_OPERATIONS
 SANDBOX_RUN_KINDS = frozenset({"producer_test", "review_verify", "continuity_dryrun"})
 
 class AGIOSIntegrationBridge:
@@ -128,7 +129,7 @@ class AGIOSIntegrationBridge:
                                 params: dict, approval_receipt: dict,
                                 policy_version: str, environment_id: str,
                                 target: str, plan_hash: str):
-        """Dispatch a non-continuity write only after independent approval.
+        """Dispatch a canonical write only after independent approval and CIPS gate.
 
         Continuity mutations remain blocked unless the independent CIPS
         gate is configured and returns true. This does not bypass AMACG's
