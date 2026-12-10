@@ -60,6 +60,9 @@ class TestOneStoreContractInput(unittest.TestCase):
         self.assertEqual(atom["confidence"], 0.82)
         self.assertEqual(atom["status"], "active")
         self.assertIn("first_seen", atom["_source_metadata"])
+        self.assertEqual(atom["_store_metadata"]["schema_version"], "onestore-1")
+        self.assertEqual(atom["_store_metadata"]["relation_map_version"],
+                         "agios-one-store-link-map/1")
         self.assertEqual(len(links), 1)
         self.assertEqual(atom["_canonical_links"][0]["origin"], "one_store.links")
 
