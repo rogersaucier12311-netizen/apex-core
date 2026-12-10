@@ -25,6 +25,7 @@ from amacg.gateway.registry import (
     revoke_agent,
 )
 from amacg.gateway.service import dispatch, ensure_idempotency_tables
+from amacg.gateway.scope_enforcement import ensure_scope_tables, grant_scope
 from amacg.mirror import load_schema
 from amacg.mirror.seed import seed_mirror
 
@@ -49,6 +50,7 @@ def fresh_conn():
     load_schema(conn)
     seed_mirror(conn)
     ensure_registry_tables(conn)
+    ensure_scope_tables(conn)
     ensure_operations_tables(conn)
     ensure_idempotency_tables(conn)
     ensure_audit_tables(conn)
@@ -57,10 +59,13 @@ def fresh_conn():
     register_agent(conn, OWNER, "Owner Operator", owner="Roger")
     for op in RESEARCHER_OPS:
         grant_permission(conn, RESEARCHER, op, granted_by="Roger")
+        grant_scope(conn, RESEARCHER, op, "*", granted_by="Roger")
     for op in WORKER_OPS:
         grant_permission(conn, WORKER, op, granted_by="Roger")
+        grant_scope(conn, WORKER, op, "*", granted_by="Roger")
     for op in OWNER_OPS:
         grant_permission(conn, OWNER, op, granted_by="Roger")
+        grant_scope(conn, OWNER, op, "*", granted_by="Roger")
     return conn
 
 
