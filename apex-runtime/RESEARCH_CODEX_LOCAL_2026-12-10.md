@@ -189,6 +189,30 @@ Official:
 - https://learn.chatgpt.com/docs/developer-commands
 - https://learn.chatgpt.com/docs/environments/local-environment
 
+## 12.1 Desktop settings, scheduled tasks, and remote connections
+
+The desktop settings surface extends beyond agent config.toml:
+- General app settings include profile, keyboard shortcuts, notifications, appearance, personalization, memories, and archived chats.
+- Project/terminal settings control where files open, how much command output appears in chats, and default terminal-tab locations.
+- Git settings include branch naming, whether Codex may force-push, commit-message and PR-description prompts, and review delivery (inline or detached).
+- IDE settings distinguish Codex agent behavior (shared config.toml) from editor-specific extension settings. IDE context can expose open editor files to the agent and can be disabled.
+- Browser/Computer Use and remote-connection settings manage site access, connected devices, SSH hosts, and remote control. Feature availability varies by platform, workspace and rollout.
+
+### Scheduled tasks and automations
+Scheduled tasks can run recurring work in the background. In the desktop app, project-scoped tasks can run in the local project or a dedicated worktree. Local project tasks can modify the live checkout; worktree tasks isolate changes. Local scheduled tasks require the computer to remain powered on, the desktop app running, and the project available on disk. Scheduled runs use the task's default sandbox settings, so the narrowest possible permissions should be configured before enabling unattended execution.
+
+The Scheduled management interface is in the desktop app/web, not the CLI or IDE extension. Web/mobile event-triggered tasks support documented Gmail, Slack and GitHub events; those event triggers are not available in the desktop app, Codex CLI or IDE extension. This is an important distinction between local scheduled tasks and cloud event-triggered automation. Skills/plugins may be used by eligible scheduled tasks.
+
+### Remote connections
+Codex mobile can access work on a connected macOS or Windows desktop host; the desktop app can also connect to projects on SSH hosts. Remote access uses the connected host's projects, chats, files, credentials, permissions, plugins, Computer Use/browser setup and local tools. The host must be awake, online and signed into the correct account/workspace; MFA/SSO or admin enablement may be required. A mobile controller is not itself the execution host.
+
+Official references:
+- Developer settings: https://learn.chatgpt.com/docs/developer-settings
+- Scheduled tasks: https://learn.chatgpt.com/docs/automations
+- Remote connections: https://learn.chatgpt.com/docs/remote-connections
+- Desktop commands/settings: https://learn.chatgpt.com/docs/app/commands
+- Settings reference: https://learn.chatgpt.com/docs/reference/settings
+
 ## 13. Observability and enterprise controls
 
 Codex exposes status/usage and diagnostic surfaces, configuration, hooks and agent-native telemetry concepts. OpenAI emphasizes managed configuration, sandboxing, network policies, identity/credentials, rules and audit trails. Documentation cautions that hooks are not a complete compliance audit trail in some cloud orchestration scenarios.
