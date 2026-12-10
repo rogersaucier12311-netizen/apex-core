@@ -27,6 +27,8 @@ class CompositeAssetComposer:
         ids=[c.get("asset_id") for c in spec["components"] if isinstance(c,dict)]
         if len(ids)!=len(spec["components"]) or any(not x for x in ids):
             raise CompositionError("every component must be an object with an asset_id")
+        if any(not x.get("version") or not x.get("content_hash") for x in spec["components"]):
+            raise CompositionError("every component must pin an exact version and content_hash")
         if len(set(ids))!=len(ids): raise CompositionError("duplicate component references are prohibited")
         resolved=[]
         reasons=[]
@@ -36,12 +38,14 @@ class CompositeAssetComposer:
             if record is None:
                 reasons.append("component asset is not present in supplied canonical registry: "+asset_id)
                 continue
+            if record.get("asset_id",asset_id)!=asset_id:
+                reasons.append(f"{asset_id} registry key does not match its asset_id")
             for field in ("version","content_hash","classification","rights_review","compliance_review","lifecycle_state","evidence_state","review_state"):
                 if record.get(field) in (None,""):
                     reasons.append(f"{asset_id} is missing required evidence field: {field}")
-            if component.get("version") and record.get("version")!=component["version"]:
+            if record.get("version")!=component["version"]:
                 reasons.append(f"{asset_id} version mismatch")
-            if component.get("content_hash") and record.get("content_hash")!=component["content_hash"]:
+            if record.get("content_hash")!=component["content_hash"]:
                 reasons.append(f"{asset_id} content hash mismatch")
             if record.get("classification") not in CLASSIFICATION_ORDER:
                 reasons.append(f"{asset_id} has unknown classification")
@@ -77,6 +81,10 @@ class CompositeAssetComposer:
         owner_approval=spec.get("owner_approval") or {}
         if any(x["record"].get("compliance_review")=="failed" for x in resolved):
             reasons.append("one or more component compliance reviews failed")
+        if any(x["record"].get("lifecycle_state") in {"blocked","retired","superseded"} for x in resolved):
+            reasons.append("one or more component assets are blocked, retired, or superseded")
+        if any(not x["record"].get("source_refs") for x in resolved):
+            reasons.append("one or more component assets have no source lineage")
         if rights in {"unknown","restricted","clearance_pending","not_started"}:
             reasons.append("component rights are not fully cleared; composite is not eligible for public release")
         if compliance in {"failed","pending","not_started"}:
@@ -91,6 +99,8 @@ class CompositeAssetComposer:
             reasons.append("independent review has not passed")
         if owner_approval.get("status")!="approved":
             reasons.append("owner approval has not been recorded")
+        if independent_review.get("reviewer_id") and owner_approval.get("approver_id") and independent_review.get("reviewer_id")==owner_approval.get("approver_id"):
+            reasons.append("independent reviewer and owner approver must be distinct identities")
         eligible=(not reasons and len(resolved)==len(spec["components"]))
         # Eligibility is deliberately not promotion. A human/registry workflow must perform that transition.
         lineage=[]
