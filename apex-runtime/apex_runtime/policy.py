@@ -110,5 +110,11 @@ class Policy:
             return Decision(Outcome.ALLOW, ("exact-plan approval verified; caller must atomically consume approval before dispatch", "action is within the declared policy boundary"), self.version, request.plan_hash)
         return Decision(Outcome.ALLOW, ("action is within the declared policy boundary",), self.version, request.plan_hash)
     def _is_protected(self, path: str) -> bool:
-        normalized = str(Path(path).expanduser()).replace("\\", "/")
-        return any(fnmatch.fnmatch(normalized, pattern) or fnmatch.fnmatch(normalized, pattern.lstrip("*/")) for pattern in self.protected_globs)
+        candidate = Path(path).expanduser()
+        try:
+            variants = {str(candidate), str(candidate.resolve(strict=False))}
+        except (OSError, RuntimeError):
+            return True  # fail closed if path resolution is ambiguous
+        normalized = [value.replace("\\", "/") for value in variants]
+        return any(fnmatch.fnmatch(value, pattern) or fnmatch.fnmatch(value, pattern.lstrip("*/"))
+                   for value in normalized for pattern in self.protected_globs)
