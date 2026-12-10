@@ -5,10 +5,10 @@
 
 ## 1. Component boundary
 
-The control plane owns:
+The local ALAR runtime control plane owns:
 - principal role records (owner, approver, operator, worker, reviewer);
 - immutable worker and environment manifests;
-- task lifecycle and dependency edges;
+- a local execution queue and dependency edges; optional canonical_task_ref binds a local task to the existing AGIOS task ID without creating a second canonical task authority;
 - bounded worker leases;
 - exact-plan, exact-target, exact-environment, exact-policy approval records;
 - a transactional outbox for downstream projections;
@@ -24,7 +24,7 @@ It does **not** execute a task, launch a model, spawn a process, open a network 
 | principals | Human/service/worker principal roles | Explicit first-owner bootstrap; role-gated actions; revocation retained |
 | workers | Worker identity + immutable manifest | Changed manifest requires a new worker ID; no worker approval/policy/audit authority |
 | environments | Environment identity + immutable manifest | Sandbox attestation required; no privileged environment; deny/restricted egress only |
-| tasks | Task lifecycle and canonical plan | Unique task ID; idempotency key binds exact request hash; optimistic version |
+| tasks | Local execution queue and canonical plan snapshot | Local task ID; optional unique canonical_task_ref; idempotency key binds exact request hash; local runtime status is not the Supabase task status |
 | task_dependencies | Task DAG edges | Both endpoints must exist; self-edge prohibited; append-only in this prototype |
 | worker_leases | Bounded execution reservation | Active lease bound to registered worker/task/environment and declared capabilities |
 | approvals | One-time exact-plan authorization | Separate approver; actor, operation, target, plan, policy, environment, expiry and nonce bound |
@@ -32,6 +32,8 @@ It does **not** execute a task, launch a model, spawn a process, open a network 
 | control_events | Audit/event chain | Same transaction as state mutation; update/delete triggers; SHA-256 hash linkage |
 
 ## 3. Task lifecycle
+
+The task table is a local runtime queue/cache. AGIOS-CONTINUITY-CORE remains the canonical task authority. When a local task corresponds to an existing AGIOS task, store its ID in canonical_task_ref; do not create a duplicate Supabase/Asana/Notion task. This release has no AMACG adapter and cannot read or write canonical task state.
 
 Allowed transitions:
 
@@ -104,7 +106,7 @@ The first principal must be explicitly created with role `owner` and the bootstr
 - No automated dependency scheduler or DAG readiness evaluator.
 - No outbox dispatcher, retry/backoff, dead-letter handling, or consumer receipt.
 - No database encryption-at-rest or external immutable backup.
-- No CIPS-001/AMACG write path.
+- No CIPS-001/AMACG read/write adapter or canonical task synchronization path.
 - No production security assessment or compliance certification.
 
 Do not treat this release as production-ready. The next phase is independent review and authenticated API design, then OS-enforced sandbox and worker supervisor work.
