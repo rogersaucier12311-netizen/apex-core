@@ -1,0 +1,39 @@
+name: AGIOS graph and one-store tests
+
+on:
+  pull_request:
+    paths:
+      - 'graph-engine/**'
+      - 'one-store/**'
+      - '.github/workflows/agios-graph-tests.yml'
+  push:
+    branches:
+      - 'codex/canonical-graph-ingestion-parity-20261209'
+    paths:
+      - 'graph-engine/**'
+      - 'one-store/**'
+      - '.github/workflows/agios-graph-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Test graph engine and adapter
+        working-directory: graph-engine
+        env:
+          PYTHONPATH: ${{ github.workspace }}/graph-engine:${{ github.workspace }}/one-store
+        run: python -m unittest discover -s tests -v
+      - name: Test canonical one-store
+        working-directory: one-store
+        run: python -m unittest discover -s tests -p 'test_one_store.py' -v
