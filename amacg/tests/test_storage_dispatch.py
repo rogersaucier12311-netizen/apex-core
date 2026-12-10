@@ -3,9 +3,9 @@ gateway's permission / idempotency / audit discipline.
 
 Uses the same TEST-ONLY mirror fixtures as test_service.py, plus
 scratch adapters (local SQLite in tmp, fake Dropbox/Drive facades).
-``amacg/gateway/service.py`` is NOT modified by this package: these
-tests also assert the core dispatch table is still exactly the 12
-core operations.
+Core and storage dispatch are separate entry points, but both now
+enforce the same operation-permission and per-workstream scope gate.
+The core dispatch table remains exactly the 12 core operations.
 """
 
 import os
