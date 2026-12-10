@@ -29,7 +29,7 @@ from amacg.gateway.registry import (
 from amacg.gateway.service import OPERATIONS as CORE_OPERATIONS
 from amacg.gateway.service import dispatch as core_dispatch
 from amacg.gateway.service import ensure_idempotency_tables
-from amacg.gateway.scope_enforcement import ensure_scope_tables, grant_scope
+from amacg.gateway.scope_enforcement import ensure_scope_tables, grant_scope, revoke_scope
 from amacg.mirror import load_schema
 from amacg.mirror.seed import seed_mirror
 from amacg.storage.dispatch import storage_dispatch
@@ -121,6 +121,18 @@ class TestStorageDispatchBasics(StorageDispatchTestCase):
             res["data"]["record"]["provenance"]["inventory_ref"], "B3")
         self.assertEqual(audit_count(self.conn), before + 1)
 
+    def test_storage_scope_denied_even_with_operation_permission(self):
+        revoke_scope(self.conn,RESEARCHER,"storage.retrieve","*")
+        result=storage_dispatch(self.conn,RESEARCHER,"storage.retrieve",
+                                {"location":"local","record_id":"rec-001"})
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"]["http_status"],403)
+    def test_storage_workstream_scope_is_envelope_only(self):
+        revoke_scope(self.conn,RESEARCHER,"storage.retrieve","*")
+        grant_scope(self.conn,RESEARCHER,"storage.retrieve","AGIOS_CORE",granted_by="Roger")
+        result=storage_dispatch(self.conn,RESEARCHER,"storage.retrieve",
+                                {"workstream_id":"AGIOS_CORE","location":"local","record_id":"rec-001"})
+        self.assertTrue(result["ok"],result)
     def test_unknown_operation_is_404_and_audited(self):
         before = audit_count(self.conn)
         res = storage_dispatch(self.conn, RESEARCHER, "storage.teleport",
