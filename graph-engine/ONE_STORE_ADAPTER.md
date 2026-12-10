@@ -58,5 +58,5 @@ The adapter rejects unmapped relation values and orphan endpoints. Original link
 1. Run the complete graph-engine and one-store test suites in a supported Python 3.12 environment.
 2. Add explicit tests for equal offsets, multiple source hashes sharing one path, unknown schema versions, and orphan-link quarantine/rejection.
 3. Review the relation registry against all relation values present in the production one-store DB before using the adapter against production data.
-4. Promote edge provenance to a first-class edge metadata model with source assertion type, origin, method/version, evidence reference, confidence, validation state, and timestamps.
+4. Extend edge provenance with source-span references and explicit timestamps for inferred rules; the current model records assertion type, origin, method/version, evidence fields, nullable confidence, and validation state.
 5. Keep graph storage a rebuildable projection; do not change canonical-store or continuity-ledger state through this adapter.
