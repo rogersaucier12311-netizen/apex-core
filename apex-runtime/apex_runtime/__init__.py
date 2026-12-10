@@ -3,5 +3,6 @@ from .policy import ActionRequest, Approval, Decision, Outcome, Policy
 from .audit import AuditJournal
 from .workers import WorkerSpec, WorkerLease, WorkerRegistry
 from .environments import EnvironmentKind, EnvironmentSpec, EnvironmentRegistry
+from .control_plane import ControlPlane, ControlPlaneError, ConflictError, AuthorizationError, NotFoundError
 
-__all__ = ["ActionRequest", "Approval", "Decision", "Outcome", "Policy", "AuditJournal", "WorkerSpec", "WorkerLease", "WorkerRegistry", "EnvironmentKind", "EnvironmentSpec", "EnvironmentRegistry"]
+__all__ = ["ActionRequest", "Approval", "Decision", "Outcome", "Policy", "AuditJournal", "WorkerSpec", "WorkerLease", "WorkerRegistry", "EnvironmentKind", "EnvironmentSpec", "EnvironmentRegistry", "ControlPlane", "ControlPlaneError", "ConflictError", "AuthorizationError", "NotFoundError"]
