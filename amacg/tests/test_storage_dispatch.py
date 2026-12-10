@@ -29,6 +29,7 @@ from amacg.gateway.registry import (
 from amacg.gateway.service import OPERATIONS as CORE_OPERATIONS
 from amacg.gateway.service import dispatch as core_dispatch
 from amacg.gateway.service import ensure_idempotency_tables
+from amacg.gateway.scope_enforcement import ensure_scope_tables, grant_scope
 from amacg.mirror import load_schema
 from amacg.mirror.seed import seed_mirror
 from amacg.storage.dispatch import storage_dispatch
@@ -51,6 +52,7 @@ def fresh_conn():
     load_schema(conn)
     seed_mirror(conn)
     ensure_registry_tables(conn)
+    ensure_scope_tables(conn)
     ensure_operations_tables(conn)
     ensure_idempotency_tables(conn)
     ensure_audit_tables(conn)
@@ -59,10 +61,13 @@ def fresh_conn():
     for op in STORAGE_OPS:
         grant_permission(conn, RESEARCHER, op, granted_by="Roger")
         grant_permission(conn, WORKER, op, granted_by="Roger")
+        grant_scope(conn, RESEARCHER, op, "*", granted_by="Roger")
+        grant_scope(conn, WORKER, op, "*", granted_by="Roger")
     # Core-op grant, only so the "core dispatch still works" check
     # below can run; storage tests do not depend on it.
     grant_permission(conn, RESEARCHER, "continuity.retrieve",
                      granted_by="Roger")
+    grant_scope(conn, RESEARCHER, "continuity.retrieve", "*", granted_by="Roger")
     return conn
 
 
