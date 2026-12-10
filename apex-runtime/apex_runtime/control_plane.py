@@ -37,8 +37,8 @@ def digest_json(value: Any) -> str:
 class ControlPlane:
     """SQLite transactional control plane with an in-database hash-linked event ledger."""
     def __init__(self, db_path: str):
-        self.db_path = str(db_path)
-        Path(self.db_path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+        self.db_path = str(Path(db_path).expanduser())
+        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         with self._db() as db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
