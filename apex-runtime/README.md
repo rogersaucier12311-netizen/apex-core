@@ -12,9 +12,10 @@ Its goal is to coordinate model-backed and deterministic workers across local ma
 |---|---|
 | Codex Local official-documentation research | Documented in RESEARCH_CODEX_LOCAL_2026-12-10.md |
 | Apex architecture and compliance model | Specified |
+| Persistent SQLite control plane (principals, tasks, dependencies, workers, environments, leases, approvals, outbox, event ledger) | Implemented and tested; no execution adapters |
 | Deterministic policy kernel | Implemented and tested |
 | SQLite hash-linked audit journal | Implemented and tested |
-| Test suite | 27/27 passed locally under Python 3.13 |
+| Test suite | 46/46 passed in GitHub Actions (Python 3.12); 43/43 was the prior verified run before the latest 3 regression tests |
 | OS-enforced sandbox adapters | Not implemented |
 | Model/provider adapters | Not implemented |
 | Real worker execution/scheduling | Not implemented |
@@ -66,13 +67,29 @@ The caller must enforce the returned decision. No execution adapter is included.
 9. Append-only evidence; corrections supersede rather than erase.
 10. Human authority at consequential boundaries: publish, deploy, push, delete, policy changes, privileged data, and external dispatch.
 
+## Persistent control plane
+
+`ControlPlane` stores versioned task state, idempotency keys, worker/environment manifests, bounded leases, exact-plan one-time approvals, transactional outbox records, and a hash-linked event ledger in a single SQLite database. It rejects worker governance authority, un-attested/privileged environments, unrestricted egress, unpinned container images, and data-class escalation. The first owner bootstrap is explicit but not authenticated; production identity, signed approvals, supervisor enforcement and CIPS integration remain out of scope. See `CONTROL_PLANE_DATA_MODEL.md`.
+
+Example:
+
+```python
+from apex_runtime import ControlPlane
+cp = ControlPlane("./state/alar-control.db")
+cp.register_principal("owner:local", "owner", "bootstrap")
+# Subsequent operator, worker and approver identities must be provisioned by an authenticated bootstrap path.
+```
+
 ## Repository map
 
 - RESEARCH_CODEX_LOCAL_2026-12-10.md — official OpenAI documentation review.
 - ARCHITECTURE.md — Apex design, worker/environment model, roadmap.
 - COMPLIANCE_CONTROL_MODEL.md — security and compliance controls.
 - config.example.toml — ALAR policy example; not a Codex config.
-- apex_runtime/ — executable policy and audit primitives.
+- apex_runtime/ — executable policy, audit and persistent control-plane primitives.
+- CONTROL_PLANE_DATA_MODEL.md — persistent schema, invariants, limitations.
+- CORPUS_REVIEW_AND_ASSET_INTEGRATION_PLAN.md — staged cross-corpus review and composite-asset protocol.
+- schemas/asset-record.schema.json — canonical asset registry schema.
 - tests/ — regression suite.
 
 ## Non-goals
