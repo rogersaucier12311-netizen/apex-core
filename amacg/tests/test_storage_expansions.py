@@ -375,6 +375,7 @@ class TestExpansionDispatch(unittest.TestCase):
         from amacg.gateway.registry import (
             ensure_registry_tables, grant_permission, register_agent)
         from amacg.gateway.service import ensure_idempotency_tables
+        from amacg.gateway.scope_enforcement import ensure_scope_tables, grant_scope
         from amacg.mirror import load_schema
         from amacg.mirror.seed import seed_mirror
         tmp = tempfile.mkdtemp(prefix="storage-exp-dispatch-")
@@ -384,12 +385,15 @@ class TestExpansionDispatch(unittest.TestCase):
             load_schema(conn)
             seed_mirror(conn)
             ensure_registry_tables(conn)
+            ensure_scope_tables(conn)
             ensure_operations_tables(conn)
             ensure_idempotency_tables(conn)
             ensure_audit_tables(conn)
             register_agent(conn, "agent-worker", "Worker", owner="Roger")
             grant_permission(conn, "agent-worker", "storage.replicate",
                              granted_by="Roger")
+            grant_scope(conn, "agent-worker", "storage.replicate", "*",
+                        granted_by="Roger")
             clear_backends()
             repo = os.path.join(tmp, "apex-core")
             register_backend("github", GitHubAdapter(
