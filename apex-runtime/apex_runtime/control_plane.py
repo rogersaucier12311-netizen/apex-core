@@ -152,6 +152,11 @@ class ControlPlane:
 
     def register_worker(self, worker_id: str, version: str, manifest: dict, actor_id: str, now: int|None=None):
         timestamp=int(time.time()) if now is None else int(now); body=canonical_json(manifest); h=hashlib.sha256(body.encode()).hexdigest()
+        capabilities=manifest.get("capabilities",[])
+        if not isinstance(capabilities,list) or not all(isinstance(x,str) for x in capabilities):
+            raise ValueError("worker capabilities must be a list of strings")
+        if manifest.get("can_approve") or manifest.get("can_change_policy") or set(capabilities) & {"approve","policy_admin","identity_admin","audit_admin"}:
+            raise AuthorizationError("worker manifests cannot grant approval, policy, identity, or audit authority")
         with self._tx() as db:
             self._principal(db,actor_id,{"owner","operator"})
             old=db.execute("SELECT manifest_hash FROM workers WHERE worker_id=?",(worker_id,)).fetchone()
@@ -164,6 +169,15 @@ class ControlPlane:
 
     def register_environment(self, environment_id: str, kind: str, manifest: dict, actor_id: str, now: int|None=None):
         timestamp=int(time.time()) if now is None else int(now); body=canonical_json(manifest); h=hashlib.sha256(body.encode()).hexdigest()
+        if not manifest.get("sandbox_enforced",False): raise AuthorizationError("environment requires attested OS/runtime sandbox enforcement")
+        if manifest.get("privileged",False): raise AuthorizationError("privileged execution environments are prohibited")
+        network_mode=manifest.get("network_mode","deny")
+        if network_mode not in {"deny","restricted"}: raise AuthorizationError("environment network mode must be deny or restricted")
+        if network_mode=="restricted" and not manifest.get("allowed_hosts"): raise ValueError("restricted network mode requires an explicit host allowlist")
+        if kind=="container" and not str(manifest.get("image_digest","")).startswith("sha256:"):
+            raise ValueError("container requires an immutable sha256 image digest")
+        if kind in {"remote","cloud"} and not manifest.get("policy_digest"):
+            raise ValueError("remote/cloud environment requires a policy bundle digest")
         with self._tx() as db:
             self._principal(db,actor_id,{"owner","operator"})
             old=db.execute("SELECT manifest_hash FROM environments WHERE environment_id=?",(environment_id,)).fetchone()
@@ -179,6 +193,8 @@ class ControlPlane:
                     idempotency_key: str|None=None, now: int|None=None):
         timestamp=int(time.time()) if now is None else int(now)
         if not all((task_id,title,lane,actor_id)): raise ValueError("task identity, title, lane and actor are required")
+        if classification not in {"public","internal","confidential","restricted","regulated","secret"}:
+            raise ValueError("unsupported data classification")
         plan_body=canonical_json(plan); plan_hash=hashlib.sha256(plan_body.encode()).hexdigest()
         request={"task_id":task_id,"title":title,"lane":lane,"actor_id":actor_id,"plan":plan,
                  "classification":classification,"dependencies":sorted(set(dependencies))}
@@ -282,6 +298,13 @@ class ControlPlane:
             allowed_envs=set(worker_manifest.get("allowed_environments",[]))
             if allowed_envs and env_manifest.get("kind") not in allowed_envs: raise AuthorizationError("worker is not authorized for this environment kind")
             limits=worker_manifest.get("limits",{})
+            if not env_manifest.get("sandbox_enforced",False) or env_manifest.get("privileged",False):
+                raise AuthorizationError("environment sandbox is not admitted")
+            if env_manifest.get("network_mode","deny") not in {"deny","restricted"}:
+                raise AuthorizationError("environment network policy is not admitted")
+            task_class=db.execute("SELECT classification FROM tasks WHERE task_id=?",(task_id,)).fetchone()[0]
+            allowed_classes=set(worker_manifest.get("allowed_classifications",["public","internal"]))
+            if task_class not in allowed_classes: raise AuthorizationError("worker is not authorized for this task classification")
             max_leases=int(limits.get("max_concurrent_leases",1))
             db.execute("UPDATE worker_leases SET status='expired' WHERE status='active' AND expires_at<?",(timestamp,))
             active=db.execute("SELECT COUNT(*) FROM worker_leases WHERE worker_id=? AND status='active'",(worker_id,)).fetchone()[0]
