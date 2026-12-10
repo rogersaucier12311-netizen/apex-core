@@ -28,6 +28,9 @@ class EnvironmentTests(unittest.TestCase):
     def test_remote_requires_policy_digest(self):
         spec=EnvironmentSpec("r1",EnvironmentKind.REMOTE,("/workspace",),True)
         self.assertIn("remote/cloud environment requires a policy bundle digest",spec.admission_errors())
+    def test_unknown_environment_kind_rejected(self):
+        spec=EnvironmentSpec("bad","container",("/workspace",),True)
+        self.assertIn("environment kind must be a recognized EnvironmentKind value",spec.admission_errors())
     def test_unrestricted_network_rejected(self):
         spec=EnvironmentSpec("e1",EnvironmentKind.EDGE,("/workspace",),True,network_mode="allow")
         self.assertIn("unrestricted network mode is prohibited",spec.admission_errors())
