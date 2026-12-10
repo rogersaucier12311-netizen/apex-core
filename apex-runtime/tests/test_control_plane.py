@@ -32,6 +32,11 @@ class ControlPlaneTests(unittest.TestCase):
         self.task(idempotency_key="idem-2")
         with self.assertRaises(ConflictError):
             self.cp.create_task("task-2","Different","A","operator-1",{"different":True},idempotency_key="idem-2")
+    def test_canonical_task_reference_is_preserved_and_unique(self):
+        self.cp.create_task("local-1","Mirrored local task","A","operator-1",{"review":True},canonical_task_ref="supabase-task:123",now=10)
+        self.assertEqual(self.cp.get_task("local-1")["canonical_task_ref"],"supabase-task:123")
+        with self.assertRaises(ConflictError):
+            self.cp.create_task("local-2","Duplicate mapping","A","operator-1",{"review":True},canonical_task_ref="supabase-task:123",now=11)
     def test_task_transition_enforces_state_machine(self):
         self.task()
         with self.assertRaises(ConflictError): self.cp.transition_task("task-1","succeeded","operator-1","skip execution",now=11)
