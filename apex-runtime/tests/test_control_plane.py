@@ -58,9 +58,12 @@ class ControlPlaneTests(unittest.TestCase):
         lease=self.cp.acquire_worker_lease("lease-1","worker:review:v1","task-1","env:worktree:v1",{"read"},60,"operator-1",now=13)
         self.assertEqual(lease["expires_at"],73)
         self.assertEqual(self.cp.get_task("task-1")["status"],"leased")
+        self.task("task-2")
+        self.cp.transition_task("task-2","planned","operator-1","plan",now=14)
+        self.cp.transition_task("task-2","ready","operator-1","ready",now=15)
         with self.assertRaises(ConflictError):
-            self.cp.acquire_worker_lease("lease-2","worker:review:v1","task-1","env:worktree:v1",{"read"},60,"operator-1",now=14)
-        self.cp.release_worker_lease("lease-1","operator-1",now=15)
+            self.cp.acquire_worker_lease("lease-2","worker:review:v1","task-2","env:worktree:v1",{"read"},60,"operator-1",now=16)
+        self.cp.release_worker_lease("lease-1","operator-1",now=17)
     def test_approval_is_exact_plan_and_one_time(self):
         self.task(plan={"operation":"git_push","commit":"abc123"})
         plan_hash=self.cp.get_task("task-1")["plan_hash"]
@@ -94,6 +97,18 @@ class ControlPlaneTests(unittest.TestCase):
         self.cp.transition_task("task-1","planned","operator-1","plan",now=11)
         with self.assertRaises(AuthorizationError):
             self.cp.issue_approval("approval-4","task-1","operator-1","operator-1","deploy","staging",plan_hash,"p1","self approve")
+    def test_worker_cannot_receive_governance_authority(self):
+        with self.assertRaises(AuthorizationError):
+            self.cp.register_worker("worker:admin:v1","1",{"capabilities":["read","policy_admin"]},"owner-1")
+    def test_unattested_environment_rejected(self):
+        with self.assertRaises(AuthorizationError):
+            self.cp.register_environment("env:unsafe","local",{"sandbox_enforced":False,"network_mode":"deny"},"owner-1")
+    def test_restricted_task_requires_explicit_worker_classification(self):
+        self.cp.create_task("restricted-task","Restricted review","A","operator-1",{},classification="restricted")
+        self.cp.transition_task("restricted-task","planned","operator-1","plan",now=11)
+        self.cp.transition_task("restricted-task","ready","operator-1","ready",now=12)
+        with self.assertRaises(AuthorizationError):
+            self.cp.acquire_worker_lease("lease-r","worker:review:v1","restricted-task","env:worktree:v1",{"read"},60,"operator-1",now=13)
     def test_audit_chain_and_outbox(self):
         self.task()
         self.assertTrue(self.cp.verify()["valid"])
