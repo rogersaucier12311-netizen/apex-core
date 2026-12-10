@@ -30,6 +30,10 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(self.policy.evaluate(a,ap,now_epoch=6).outcome,Outcome.DENY)
     def test_restricted_data_requires_separate_flow(self): self.assertEqual(self.policy.evaluate(self.req("read",data_classification="restricted")).outcome,Outcome.APPROVAL_REQUIRED)
     def test_unknown_classification_requires_review(self): self.assertEqual(self.policy.evaluate(self.req("read",data_classification="unknown-label")).outcome,Outcome.APPROVAL_REQUIRED)
+    def test_symlink_to_secret_is_denied(self):
+        secret=Path(self.root)/".env"; secret.write_text("not-a-real-secret")
+        link=Path(self.root)/"innocent.txt"; link.symlink_to(secret)
+        self.assertEqual(self.policy.evaluate(self.req("write_workspace",str(link))).outcome,Outcome.DENY)
     def test_symlink_escape_is_denied(self):
         outside=Path(self.tmp.name)/"outside"; outside.mkdir(); link=Path(self.root)/"escape"; link.symlink_to(outside,target_is_directory=True)
         self.assertEqual(self.policy.evaluate(self.req("write_workspace",str(link/"x.txt"))).outcome,Outcome.DENY)
