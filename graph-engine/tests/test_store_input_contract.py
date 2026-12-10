@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "one-store"))
 
 import one_store
 from graph_engine.linking import build_graph
-from graph_engine.store_input import load_one_store
+from graph_engine.store_input import load_one_store, OneStoreAdapterError
 
 class TestOneStoreContractInput(unittest.TestCase):
     def setUp(self):
@@ -74,6 +74,17 @@ class TestOneStoreContractInput(unittest.TestCase):
         self.assertFalse(graph.has_edge(b, c, "next_in_source"))
         self.assertFalse(graph.has_edge(c, a, "next_in_source"))
         self.assertTrue(graph.has_edge(a, b, "same_source"))
+
+    def test_unknown_canonical_relation_fails_closed(self):
+        with sqlite3.connect(self.db) as conn:
+            conn.execute(
+                "INSERT INTO links(from_atom,to_atom,relation,created_at) "
+                "VALUES(?,?,?,?)",
+                (self.atoms[0]["id"], self.atoms[1]["id"], "unregistered_relation",
+                 "2026-12-01T00:00:04Z"))
+            conn.commit()
+        with self.assertRaises(OneStoreAdapterError):
+            load_one_store(str(self.db))
 
     def test_canonical_typed_links_are_importable(self):
         store, links = load_one_store(str(self.db))
