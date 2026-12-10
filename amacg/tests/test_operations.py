@@ -246,13 +246,13 @@ class TestTaskDiscover(unittest.TestCase):
         t2 = _test_uuid("task", "beta")
         t3 = _test_uuid("task", "gamma")
         insert_task(conn, t1, status="completed")
-        insert_task(conn, t2, status="open", depends_on=[t1])
-        insert_task(conn, t3, status="open", depends_on=[t2])
+        insert_task(conn, t2, status="planned", depends_on=[t1])
+        insert_task(conn, t3, status="planned", depends_on=[t2])
         return conn, t1, t2, t3
 
     def test_list_by_status(self):
         conn, _, _, _ = self._conn_with_tasks()
-        res = task_discover(conn, RESEARCHER, status="open")
+        res = task_discover(conn, RESEARCHER, status="planned")
         self.assertTrue(res["ok"], res)
         self.assertEqual(len(res["data"]["tasks"]), 2)
 
@@ -270,16 +270,17 @@ class TestTaskDiscover(unittest.TestCase):
         self.assertEqual(by_id[t3]["blocked_by"], [t2])
         self.assertFalse(by_id[t3]["ready"])
 
-    def test_unknown_filter_value_returns_empty_list(self):
+    def test_unknown_filter_value_is_rejected(self):
         conn, _, _, _ = self._conn_with_tasks()
         res = task_discover(conn, RESEARCHER, status="no-such-status")
-        self.assertTrue(res["ok"], res)
-        self.assertEqual(res["data"]["tasks"], [])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["error"]["code"], "validation_failed")
+        self.assertEqual(res["error"]["http_status"], 400)
 
     def test_discover_denied_without_permission(self):
         conn = seeded_conn()
         register_agent(conn, "agent-noperm", "No Perm", owner="Roger")
-        res = task_discover(conn, "agent-noperm", status="open")
+        res = task_discover(conn, "agent-noperm", status="planned")
         self.assertFalse(res["ok"])
         self.assertEqual(res["error"]["code"], "no_permission")
 
@@ -330,7 +331,7 @@ class TestFindingRegister(unittest.TestCase):
         task_id = _test_uuid("task", "finding-task")
         insert_task(conn, task_id)
         finding = {"summary": "gap found",
-                   "proposed_change": {"status": "in_progress"},
+                   "proposed_change": {"status": "active"},
                    "rationale": "evidence in the corpus"}
         res = finding_register(
             conn, RESEARCHER, workstream_id="AGIOS_CORE", task_id=task_id,
@@ -347,7 +348,7 @@ class TestFindingRegister(unittest.TestCase):
         art = conn.execute(
             "SELECT status FROM artifact_registry WHERE artifact_id = ?",
             (res["data"]["artifact_id"],)).fetchone()
-        self.assertEqual(art["status"], "proposed")
+        self.assertEqual(art["status"], "draft")
         prop = conn.execute(
             "SELECT status FROM amacg_proposals WHERE proposal_id = ?",
             (res["data"]["proposal_id"],)).fetchone()
@@ -355,7 +356,7 @@ class TestFindingRegister(unittest.TestCase):
         task = conn.execute(
             "SELECT status FROM tasks WHERE task_id = ?",
             (task_id,)).fetchone()
-        self.assertEqual(task["status"], "open")  # finding never edits tasks
+        self.assertEqual(task["status"], "planned")  # finding never edits tasks
 
     def test_finding_without_artifact_or_proposal(self):
         conn = seeded_conn()
@@ -416,7 +417,7 @@ class TestTaskUpdatePropose(unittest.TestCase):
         conn = seeded_conn()
         task_id = _test_uuid("task", "propose-task")
         insert_task(conn, task_id)
-        res = propose(conn, RESEARCHER, task_id, {"status": "in_progress"})
+        res = propose(conn, RESEARCHER, task_id, {"status": "active"})
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["data"]["status"], "open")
         self.assertEqual(res["data"]["sequence_no"], 6)
@@ -463,7 +464,7 @@ class TestTaskUpdatePropose(unittest.TestCase):
 class TestTaskUpdateApply(unittest.TestCase):
     def _proposed(self, conn, task_id, change=None):
         res = propose(conn, RESEARCHER, task_id,
-                      change or {"status": "in_progress"})
+                      change or {"status": "active"})
         self.assertTrue(res["ok"], res)
         return res["data"]["proposal_id"]
 
@@ -478,11 +479,11 @@ class TestTaskUpdateApply(unittest.TestCase):
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["data"]["status"], "applied")
         self.assertEqual(res["data"]["applied_change"],
-                         {"status": "in_progress"})
+                         {"status": "active"})
         task = conn.execute(
             "SELECT status FROM tasks WHERE task_id = ?",
             (task_id,)).fetchone()
-        self.assertEqual(task["status"], "in_progress")
+        self.assertEqual(task["status"], "active")
         prop = conn.execute(
             "SELECT status, reviewed_by FROM amacg_proposals"
             " WHERE proposal_id = ?", (proposal_id,)).fetchone()
@@ -499,7 +500,7 @@ class TestTaskUpdateApply(unittest.TestCase):
         insert_task(conn, task_id)
         # WORKER holds task.update.apply AND authors the proposal, so
         # the permission gate passes and separation of duties fires.
-        res = propose(conn, WORKER, task_id, {"status": "in_progress"})
+        res = propose(conn, WORKER, task_id, {"status": "active"})
         self.assertTrue(res["ok"], res)
         proposal_id = res["data"]["proposal_id"]
         before = audit_count(conn)
@@ -515,7 +516,7 @@ class TestTaskUpdateApply(unittest.TestCase):
         task = conn.execute(
             "SELECT status FROM tasks WHERE task_id = ?",
             (task_id,)).fetchone()
-        self.assertEqual(task["status"], "open")
+        self.assertEqual(task["status"], "planned")
 
     def test_owner_may_apply_own_proposal(self):
         conn = seeded_conn()
@@ -531,7 +532,7 @@ class TestTaskUpdateApply(unittest.TestCase):
         conn = seeded_conn()
         task_id = _test_uuid("task", "apply-task-owner-2")
         insert_task(conn, task_id)
-        res = propose(conn, OWNER, task_id, {"status": "in_progress"})
+        res = propose(conn, OWNER, task_id, {"status": "active"})
         self.assertTrue(res["ok"], res)
         applied = task_update_apply(conn, OWNER,
                                     proposal_id=res["data"]["proposal_id"],
@@ -576,7 +577,7 @@ class TestTaskUpdateApply(unittest.TestCase):
         task_id = _test_uuid("task", "apply-task-5")
         insert_task(conn, task_id,
                     updated_at="2026-12-07T00:00:00+00:00")
-        res = propose(conn, RESEARCHER, task_id, {"status": "in_progress"})
+        res = propose(conn, RESEARCHER, task_id, {"status": "active"})
         proposal_id = res["data"]["proposal_id"]
         # Someone else changes the task after the proposal was created
         # (updated_at strictly later than the proposal's created_at).
