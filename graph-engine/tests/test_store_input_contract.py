@@ -73,7 +73,13 @@ class TestOneStoreContractInput(unittest.TestCase):
         self.assertTrue(graph.has_edge(a, b, "next_in_source"))
         self.assertFalse(graph.has_edge(b, c, "next_in_source"))
         self.assertFalse(graph.has_edge(c, a, "next_in_source"))
-        self.assertTrue(graph.has_edge(a, b, "same_source"))
+        same_source_edges = graph.edges("same_source")
+        self.assertEqual(len(same_source_edges), 2)
+        self.assertTrue(all(
+            graph.get_atom(frm)["_source_metadata"] ==
+            graph.get_atom(to)["_source_metadata"]
+            for frm, to, _relation in same_source_edges
+        ))
 
     def test_unknown_canonical_relation_fails_closed(self):
         with sqlite3.connect(self.db) as conn:
