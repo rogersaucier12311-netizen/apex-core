@@ -1,0 +1,84 @@
+"""Contract tests for loss-aware one-store graph ingestion."""
+import hashlib
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, str(Path.home() / "workspace" / "github-apex-core" / "one-store"))
+
+import one_store
+from graph_engine.linking import build_graph
+from graph_engine.store_input import load_one_store
+
+class TestOneStoreContractInput(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="ge-contract-")
+        self.root = Path(self.tmp.name)
+        self.jsonl = self.root / "atoms.jsonl"
+        self.db = self.root / "agios_store.db"
+        sha = "a" * 64
+        atoms = [
+            one_store.make_atom("first evidence", "note", "source.md", sha,
+                "run-1", "2026-12-01T00:00:00Z", source_offset=10,
+                extractor_version="extractor/test", confidence=0.91),
+            one_store.make_atom("second evidence", "note", "source.md", sha,
+                "run-1", "2026-12-01T00:00:01Z", source_offset=20,
+                extractor_version="extractor/test", confidence=0.82),
+            one_store.make_atom("unknown position", "note", "source.md", sha,
+                "run-1", "2026-12-01T00:00:02Z", source_offset=None,
+                supersedes=None, extractor_version="extractor/test",
+                confidence=0.75),
+        ]
+        with self.jsonl.open("w", encoding="utf-8") as fh:
+            for atom in atoms:
+                fh.write(json.dumps(atom, sort_keys=True) + "\n")
+        one_store.ingest_file(str(self.jsonl), str(self.db))
+        self.atoms = atoms
+        with sqlite3.connect(self.db) as conn:
+            conn.execute(
+                "INSERT INTO links(from_atom,to_atom,relation,created_at) "
+                "VALUES(?,?,?,?)",
+                (atoms[1]["id"], atoms[0]["id"], "contradicts",
+                 "2026-12-01T00:00:03Z"))
+            conn.commit()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_preserves_lifecycle_and_extractor_metadata(self):
+        before = hashlib.sha256(self.db.read_bytes()).hexdigest()
+        store, links = load_one_store(str(self.db))
+        after = hashlib.sha256(self.db.read_bytes()).hexdigest()
+        self.assertEqual(before, after)
+        atom = store.get_atom(self.atoms[1]["id"])
+        self.assertEqual(atom["extractor_version"], "extractor/test")
+        self.assertEqual(atom["confidence"], 0.82)
+        self.assertEqual(atom["status"], "active")
+        self.assertIn("first_seen", atom["_source_metadata"])
+        self.assertEqual(len(links), 1)
+        self.assertEqual(atom["_canonical_links"][0]["origin"], "one_store.links")
+
+    def test_next_in_source_is_offset_ordered_and_null_is_not_guessed(self):
+        store, links = load_one_store(str(self.db))
+        graph = build_graph(store)
+        a, b, c = [atom["id"] for atom in self.atoms]
+        self.assertTrue(graph.has_edge(a, b, "next_in_source"))
+        self.assertFalse(graph.has_edge(b, c, "next_in_source"))
+        self.assertFalse(graph.has_edge(c, a, "next_in_source"))
+        self.assertTrue(graph.has_edge(b, a, "supersedes") is False)
+
+    def test_canonical_typed_links_are_importable(self):
+        store, links = load_one_store(str(self.db))
+        graph = build_graph(store)
+        for link in links:
+            graph.add_edge(link["from_atom"], link["to_atom"], link["relation"])
+        self.assertTrue(graph.has_edge(
+            self.atoms[1]["id"], self.atoms[0]["id"], "contradicts"))
+
+if __name__ == "__main__":
+    unittest.main()
