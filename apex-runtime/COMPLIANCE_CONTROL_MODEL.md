@@ -76,16 +76,24 @@ v0.1 SQLite uses update/delete triggers and SHA-256 chain. It does not resist pr
 
 | Framework | Relevant domains | ALAR relevance |
 |---|---|---|
-| NIST AI RMF 1.0 | Govern, Map, Measure, Manage | Ownership, risk inventory, evaluation, feedback |
-| NIST SP 800-53 Rev. 5 | AC, IA, AU, CM, SC, SI, IR, CP | Access, identity, audit, configuration, communications, integrity, incident and continuity |
+| NIST AI RMF 1.0 (voluntary; under revision) | Govern, Map, Measure, Manage | Ownership, risk inventory, evaluation, feedback; monitor NIST's draft SI RMF 2.0 update |
+| NIST SP 800-53 Rev. 5, Release 5.2.0 | AC, IA, AU, CM, SC, SI, IR, CP | Use the current 5.2.0 catalog and current 800-53A assessment procedures |
 | NIST SP 800-207 | Zero Trust | Per-request identity, device/environment context, PDP/PEP |
-| NIST SP 800-218 SSDF | Secure development | Build, dependency provenance, review, vulnerability handling |
+| NIST SP 800-218 SSDF v1.1 + SP 800-218A; monitor draft Rev. 1 v1.2 | Secure development | Build, dependency provenance, review, vulnerability handling; 800-218A adds generative-AI/dual-use model practices |
 | ISO/IEC 27001:2022 | ISMS controls | Risk treatment, access, supplier, logging, change, continuity |
 | ISO/IEC 42001:2023 | AI management | AI lifecycle, impact, monitoring, accountability |
 | SOC 2 TSC | Security, availability, confidentiality, integrity, privacy | Evidence and operating effectiveness; scope/auditor decide applicability |
 | GDPR/applicable privacy law | Purpose, minimization, security, retention, rights | Privacy assessment and lawful processing |
 
 This is an architectural crosswalk only. Validate framework versions, scope and applicability with qualified compliance counsel and auditors before making claims.
+
+### Official standards version watch (checked 2026-12-10)
+
+- NIST states that AI RMF 1.0 is being revised and announced a draft Super Intelligence Risk Management Framework 2.0 on 2026-12-09, with public comments due 2027-02-08. This is a draft, not a finalized replacement or an assertion that ALAR aligns to it.
+- NIST SP 800-53 Release 5.2.0 was issued 2025-08-27. Use the current 5.2.0 catalog and associated assessment material rather than an older copied crosswalk.
+- NIST SP 800-218 Rev. 1 / SSDF v1.2 was an initial public draft published 2025-12-17; SP 800-218 v1.1 remains the cited final baseline. SP 800-218A is a final community profile for generative-AI and dual-use foundation-model development. Recheck status before freezing mappings.
+- Official references: NIST AI RMF https://www.nist.gov/itl/ai-risk-management-framework ; SP 800-53 5.2.0 https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final ; SP 800-207 https://csrc.nist.gov/pubs/sp/800/207/final ; SSDF publications https://csrc.nist.gov/Projects/ssdf/publications ; ISO/IEC 42001 https://www.iso.org/standard/42001 ; ISO/IEC 27001 https://www.iso.org/standard/27001 .
+
 
 ## 9. Production evidence required
 
