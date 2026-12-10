@@ -6,6 +6,7 @@ on:
       - 'apex-runtime/**'
       - 'workforce/**'
       - 'workspaces/**'
+      - 'amacg/**'
       - 'README.md'
       - 'AGENTS.md'
       - '.github/workflows/apex-runtime.yml'
@@ -39,3 +40,8 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m unittest discover -s ../workspaces/tests -v
+      - name: Run AMACG gateway and storage tests
+        working-directory: apex-runtime
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest discover -s ../amacg/tests -v
