@@ -25,6 +25,7 @@ from amacg.gateway.registry import (
     revoke_agent,
 )
 from amacg.gateway.service import dispatch, ensure_idempotency_tables
+from amacg.gateway.scope_enforcement import ensure_scope_tables, grant_scope, revoke_scope
 from amacg.mirror import load_schema
 from amacg.mirror.seed import seed_mirror
 
@@ -49,6 +50,7 @@ def fresh_conn():
     load_schema(conn)
     seed_mirror(conn)
     ensure_registry_tables(conn)
+    ensure_scope_tables(conn)
     ensure_operations_tables(conn)
     ensure_idempotency_tables(conn)
     ensure_audit_tables(conn)
@@ -57,10 +59,13 @@ def fresh_conn():
     register_agent(conn, OWNER, "Owner Operator", owner="Roger")
     for op in RESEARCHER_OPS:
         grant_permission(conn, RESEARCHER, op, granted_by="Roger")
+        grant_scope(conn, RESEARCHER, op, "*", granted_by="Roger")
     for op in WORKER_OPS:
         grant_permission(conn, WORKER, op, granted_by="Roger")
+        grant_scope(conn, WORKER, op, "*", granted_by="Roger")
     for op in OWNER_OPS:
         grant_permission(conn, OWNER, op, granted_by="Roger")
+        grant_scope(conn, OWNER, op, "*", granted_by="Roger")
     return conn
 
 
@@ -312,6 +317,32 @@ class TestAuditGuarantee(unittest.TestCase):
         self.assertEqual(rows[-1][0], GHOST)
         self.assertEqual(rows[-1][2], "denied")
 
+
+
+class TestScopeEnforcementAtDispatch(unittest.TestCase):
+    def test_operation_permission_without_scope_is_denied(self):
+        conn=fresh_conn()
+        revoke_scope(conn,RESEARCHER,"task.discover","*")
+        before=event_count(conn)
+        result=dispatch(conn,RESEARCHER,"task.discover",{"workstream_id":"AGIOS_CORE"})
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"]["code"],"no_permission")
+        self.assertEqual(event_count(conn),before)
+        self.assertEqual(audit_count(conn),1)
+    def test_exact_workstream_scope_is_enforced(self):
+        conn=fresh_conn()
+        revoke_scope(conn,RESEARCHER,"task.discover","*")
+        grant_scope(conn,RESEARCHER,"task.discover","AGIOS_CORE",granted_by="Roger")
+        allowed=dispatch(conn,RESEARCHER,"task.discover",{"workstream_id":"AGIOS_CORE"})
+        denied=dispatch(conn,RESEARCHER,"task.discover",{"workstream_id":"OTHER"})
+        self.assertTrue(allowed["ok"],allowed)
+        self.assertFalse(denied["ok"])
+    def test_missing_scope_table_fails_closed_at_dispatch(self):
+        conn=fresh_conn()
+        conn.execute("DROP TABLE amacg_agent_scopes")
+        result=dispatch(conn,RESEARCHER,"task.discover",{})
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"]["http_status"],403)
 
 if __name__ == "__main__":
     unittest.main()

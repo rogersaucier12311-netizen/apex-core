@@ -1,0 +1,30 @@
+# ALAR policy example. NOT a Codex config.toml.
+# Empty roots and allowlists are intentionally restrictive.
+version = "1.0.0"
+workspace_roots = []
+readable_roots = []
+allowed_network_hosts = []
+allowed_operations = ["read", "write_workspace", "run_test", "inspect_git", "create_branch"]
+approval_operations = ["write_outside_workspace", "install_dependency", "git_commit", "git_push", "connector_write", "publish", "deploy", "delete", "secret_access", "restricted_data_access", "change_policy", "change_identity", "execute_external"]
+denied_operations = ["disable_audit", "tamper_audit", "bypass_sandbox", "exfiltrate_secret"]
+max_workers = 3
+max_task_runtime_seconds = 900
+max_output_bytes = 2000000
+require_approval_for_unknown = true
+
+[governance]
+require_owner_approval_for = ["publish", "deploy", "delete", "git_push", "change_policy", "change_identity"]
+separation_of_duties = true
+approval_must_bind_exact_plan = true
+approval_one_time = true # target behavior; persistent consumption not implemented
+
+[audit]
+append_only = true
+hash_algorithm = "sha256"
+signed_checkpoints = false # production requirement; not implemented
+external_immutable_replica = false # production requirement; not implemented
+
+[execution]
+enabled = false # keep false until Phase 2 acceptance gates pass
+network_default = "deny"
+require_os_sandbox = true

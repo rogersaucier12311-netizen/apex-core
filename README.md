@@ -220,3 +220,8 @@ assistant's:
 
 Do not change repo visibility yourself, and do not ask for
 credentials. See `docs/AI_ACCESS.md` for the full step-by-step.
+
+
+## Apex Local Agent Runtime (ALAR) — 2026-12-10
+
+- **`apex-runtime/` — Apex Local Agent Runtime v0.1:** compliance-oriented local agent control-plane foundation informed by official Codex Local documentation. Includes a Codex Local research dossier, worker/environment architecture, compliance control model, deny-by-default policy evaluator, and SQLite hash-linked audit prototype. 27 unit tests passed locally under Python 3.13; GitHub Actions Python 3.12 validation is running for the latest hardening commit. Includes metadata-only worker lease admission and environment admission validation. OS sandbox adapters, real worker execution, model/provider integration, signed approvals, and immutable audit replication are not implemented. This is not a production command-execution runtime or compliance certification; see `apex-runtime/README.md` for exact status.

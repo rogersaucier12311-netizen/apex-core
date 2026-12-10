@@ -1,0 +1,50 @@
+name: Apex Local Agent Runtime
+
+on:
+  push:
+    paths:
+      - 'apex-runtime/**'
+      - 'workforce/**'
+      - 'workspaces/**'
+      - 'amacg/**'
+      - 'README.md'
+      - 'AGENTS.md'
+      - '.github/workflows/apex-runtime.yml'
+  pull_request:
+    paths:
+      - 'apex-runtime/**'
+      - 'workforce/**'
+      - 'workspaces/**'
+      - 'amacg/**'
+      - 'README.md'
+      - 'AGENTS.md'
+      - '.github/workflows/apex-runtime.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run ALAR unit tests
+        working-directory: apex-runtime
+        env:
+          PYTHONPATH: .
+        run: python -m unittest discover -s tests -v
+      - name: Run canonical workforce tests
+        working-directory: apex-runtime
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest discover -s ../workforce/tests -v
+      - name: Run workspace factory and sandbox tests
+        working-directory: apex-runtime
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest discover -s ../workspaces/tests -v
+      - name: Run AMACG gateway and storage tests
+        working-directory: apex-runtime
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest discover -s ../amacg/tests -v

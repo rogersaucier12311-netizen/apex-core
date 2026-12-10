@@ -1,7 +1,7 @@
 """Dispatch entry point for the ``storage.*`` operations.
 
 Mirrors :func:`amacg.gateway.service.dispatch` exactly in shape —
-same result envelope, same permission enforcement, same idempotency
+same result envelope, same operation-permission and workstream-scope enforcement, same idempotency
 discipline, same one-audit-entry-per-call guarantee — for the four
 storage operations in :mod:`amacg.storage.operations`. It exists as
 a separate entry point because ``amacg/gateway/service.py`` is NOT
@@ -23,7 +23,7 @@ import uuid
 from datetime import datetime, timezone
 
 from amacg.gateway.audit import ensure_audit_tables, log_action
-from amacg.gateway.registry import check_permission
+from amacg.gateway.scope_enforcement import authorize
 from amacg.gateway.service import (
     _lookup_idempotency,
     _store_idempotency,
@@ -81,6 +81,9 @@ def storage_dispatch(conn, agent_id, operation, params=None):
                           "message": "unknown operation: %r" % (operation,),
                           "http_status": 404},
                 "audit_ref": audit_id, "operation": operation}
+    # workstream_id is a gateway envelope field used for scope checks;
+    # it is not part of the storage adapter's operation contract.
+    workstream_id = params.pop("workstream_id", None)
     idempotency_key = params.pop("idempotency_key", None)
     if idempotency_key is not None:
         try:
@@ -95,8 +98,10 @@ def storage_dispatch(conn, agent_id, operation, params=None):
                               "http_status": 400},
                     "audit_ref": audit_id, "operation": operation}
         idempotency_key = str(idempotency_key)
-    if not check_permission(conn, agent_id, operation):
-        _audit_denied(conn, agent_id, operation, audit_id, "no_permission")
+    allowed, deny_reason = authorize(conn, agent_id, operation, workstream_id)
+    if not allowed:
+        _audit_denied(conn, agent_id, operation, audit_id, deny_reason,
+                      {"workstream_id": workstream_id})
         return {"ok": False, "data": None,
                 "error": {"code": "no_permission",
                           "message": "agent %r is not permitted to perform"

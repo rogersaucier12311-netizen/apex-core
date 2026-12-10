@@ -3,9 +3,9 @@ gateway's permission / idempotency / audit discipline.
 
 Uses the same TEST-ONLY mirror fixtures as test_service.py, plus
 scratch adapters (local SQLite in tmp, fake Dropbox/Drive facades).
-``amacg/gateway/service.py`` is NOT modified by this package: these
-tests also assert the core dispatch table is still exactly the 12
-core operations.
+Core and storage dispatch are separate entry points, but both now
+enforce the same operation-permission and per-workstream scope gate.
+The core dispatch table remains exactly the 12 core operations.
 """
 
 import os
@@ -29,6 +29,7 @@ from amacg.gateway.registry import (
 from amacg.gateway.service import OPERATIONS as CORE_OPERATIONS
 from amacg.gateway.service import dispatch as core_dispatch
 from amacg.gateway.service import ensure_idempotency_tables
+from amacg.gateway.scope_enforcement import ensure_scope_tables, grant_scope, revoke_scope
 from amacg.mirror import load_schema
 from amacg.mirror.seed import seed_mirror
 from amacg.storage.dispatch import storage_dispatch
@@ -51,6 +52,7 @@ def fresh_conn():
     load_schema(conn)
     seed_mirror(conn)
     ensure_registry_tables(conn)
+    ensure_scope_tables(conn)
     ensure_operations_tables(conn)
     ensure_idempotency_tables(conn)
     ensure_audit_tables(conn)
@@ -59,10 +61,13 @@ def fresh_conn():
     for op in STORAGE_OPS:
         grant_permission(conn, RESEARCHER, op, granted_by="Roger")
         grant_permission(conn, WORKER, op, granted_by="Roger")
+        grant_scope(conn, RESEARCHER, op, "*", granted_by="Roger")
+        grant_scope(conn, WORKER, op, "*", granted_by="Roger")
     # Core-op grant, only so the "core dispatch still works" check
     # below can run; storage tests do not depend on it.
     grant_permission(conn, RESEARCHER, "continuity.retrieve",
                      granted_by="Roger")
+    grant_scope(conn, RESEARCHER, "continuity.retrieve", "*", granted_by="Roger")
     return conn
 
 
@@ -116,6 +121,18 @@ class TestStorageDispatchBasics(StorageDispatchTestCase):
             res["data"]["record"]["provenance"]["inventory_ref"], "B3")
         self.assertEqual(audit_count(self.conn), before + 1)
 
+    def test_storage_scope_denied_even_with_operation_permission(self):
+        revoke_scope(self.conn,RESEARCHER,"storage.retrieve","*")
+        result=storage_dispatch(self.conn,RESEARCHER,"storage.retrieve",
+                                {"location":"local","record_id":"rec-001"})
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"]["http_status"],403)
+    def test_storage_workstream_scope_is_envelope_only(self):
+        revoke_scope(self.conn,RESEARCHER,"storage.retrieve","*")
+        grant_scope(self.conn,RESEARCHER,"storage.retrieve","AGIOS_CORE",granted_by="Roger")
+        result=storage_dispatch(self.conn,RESEARCHER,"storage.retrieve",
+                                {"workstream_id":"AGIOS_CORE","location":"local","record_id":"rec-001"})
+        self.assertTrue(result["ok"],result)
     def test_unknown_operation_is_404_and_audited(self):
         before = audit_count(self.conn)
         res = storage_dispatch(self.conn, RESEARCHER, "storage.teleport",

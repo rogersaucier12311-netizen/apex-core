@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apexstrategies.local/schemas/asset-record.v1.json",
+  "title": "Apex Asset Record",
+  "type": "object",
+  "required": [
+    "asset_id",
+    "canonical_name",
+    "version",
+    "content_hash",
+    "asset_class",
+    "lifecycle_state",
+    "evidence_state",
+    "classification",
+    "rights_review",
+    "compliance_review",
+    "source_refs",
+    "dependencies",
+    "relationships",
+    "review_state"
+  ],
+  "properties": {
+    "asset_id": {
+      "type": "string",
+      "pattern": "^APX-[A-Z0-9-]+$"
+    },
+    "canonical_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "asset_class": {
+      "type": "string",
+      "enum": [
+        "doctrine",
+        "system",
+        "subsystem",
+        "module",
+        "engine",
+        "subengine",
+        "agent",
+        "worker",
+        "workflow",
+        "tool",
+        "plugin",
+        "connector",
+        "model",
+        "app",
+        "service",
+        "dataset",
+        "corpus",
+        "document",
+        "code",
+        "schema",
+        "algorithm",
+        "formula",
+        "prompt",
+        "prompt_pack",
+        "template",
+        "report",
+        "whitepaper",
+        "business_asset",
+        "brand",
+        "hardware",
+        "infrastructure",
+        "control",
+        "standard",
+        "research",
+        "other"
+      ]
+    },
+    "lifecycle_state": {
+      "type": "string",
+      "enum": [
+        "candidate",
+        "specified",
+        "designed",
+        "implemented_unverified",
+        "implemented_tested",
+        "deployed",
+        "retired",
+        "superseded",
+        "blocked"
+      ]
+    },
+    "evidence_state": {
+      "type": "string",
+      "enum": [
+        "verified_artifact",
+        "working_but_unverified_in_this_run",
+        "specification",
+        "historical_claim",
+        "candidate_concept",
+        "needs_rights_review",
+        "needs_compliance_review",
+        "needs_build",
+        "blocked_or_missing"
+      ]
+    },
+    "maturity": {
+      "type": "string",
+      "enum": [
+        "M0_concept",
+        "M1_specification",
+        "M2_prototype",
+        "M3_tested",
+        "M4_operational",
+        "M5_assured"
+      ]
+    },
+    "function": {
+      "type": "string"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "source_type",
+          "locator",
+          "review_state"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "version_or_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line_or_page_range": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_state": {
+            "type": "string",
+            "enum": [
+              "metadata_only",
+              "partial",
+              "complete",
+              "blocked"
+            ]
+          },
+          "authority": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "relation",
+          "target_asset_id"
+        ],
+        "properties": {
+          "relation": {
+            "type": "string"
+          },
+          "target_asset_id": {
+            "type": "string"
+          },
+          "evidence_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "duplicate_candidates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "conflict_id",
+          "statement_a",
+          "statement_b",
+          "resolution_state"
+        ],
+        "properties": {
+          "conflict_id": {
+            "type": "string"
+          },
+          "statement_a": {
+            "type": "string"
+          },
+          "statement_b": {
+            "type": "string"
+          },
+          "resolution_state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved_by_authority",
+              "resolved_by_evidence",
+              "preserved_unresolved"
+            ]
+          }
+        }
+      }
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted",
+        "regulated",
+        "secret"
+      ]
+    },
+    "rights_review": {
+      "type": "string",
+      "enum": [
+        "not_started",
+        "clearance_pending",
+        "cleared",
+        "restricted",
+        "unknown"
+      ]
+    },
+    "compliance_review": {
+      "type": "string",
+      "enum": [
+        "not_started",
+        "pending",
+        "passed",
+        "failed",
+        "not_applicable"
+      ]
+    },
+    "implementation": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "test_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "known_gaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "derivative_candidates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "composite_membership": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "review_state": {
+      "type": "string",
+      "enum": [
+        "unreviewed",
+        "queued",
+        "in_progress",
+        "reviewed_partial",
+        "reviewed_complete",
+        "blocked",
+        "superseded"
+      ]
+    },
+    "reviewed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "reviewer": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Immutable asset release or revision identifier."
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+:[a-fA-F0-9]{32,}$",
+      "description": "Algorithm-prefixed fixity hash, e.g. sha256:<hex>."
+    }
+  },
+  "additionalProperties": false
+}

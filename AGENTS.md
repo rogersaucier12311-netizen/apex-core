@@ -50,6 +50,7 @@ acls/                — ACLS code skeleton, Step 5 (SIDED/SIDID/TRIAD)
 rre/                 — Recursive Research Engine executable (RRE v2.0)
 shed-bridge/         — shed LoRa/WiFi bridge (MicroPython + host sim)
 amacg/               — AGIOS Multi-Agent Continuity Gateway (IN PROGRESS)
+apex-runtime/        — Apex Local Agent Runtime v0.1 (Codex Local research, compliance controls, policy/audit/worker/environment primitives)
 ```
 
 Each module has its own `README.md` — read it before changing

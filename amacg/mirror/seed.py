@@ -19,14 +19,16 @@ What is seeded — only values from that Dec 7 read:
       value actually read) and every other column is NULL / ``{}``.
     * 5 continuity events, sequence_no 1-5. The review confirmed the
       chain runs sequence_no 1-82 but did NOT list the titles of
-      events 1-5, so ``title``/``event_type``/``summary`` are NULL
-      rather than invented. The chain linkage (GENESIS -> ... ) is
-      real in structure and TEST-ONLY in hash value.
+      events 1-5. Required text fields therefore use explicit
+      TEST-ONLY placeholders, not invented live titles or summaries.
+      The chain linkage (GENESIS -> ... ) is structural and TEST-ONLY
+      in hash value.
     * 2 checkpoints: v1.0 "AGIOS CONTINUITY ACTIVATION CHECKPOINT"
       and v1.4 "AGIOS UNIVERSAL CONTINUITY AND PORTABLE HANDOFF
-      STANDARD" (exact names/versions from the review). The v1.4
-      supersede link is left NULL: v1.3 was not seeded (its id was
-      not in the read) and a link must not be invented.
+      STANDARD" (exact names/versions from the review). Required
+      fields absent from the source read use TEST-ONLY placeholders
+      or the actual schema default. The v1.4 supersede link is left
+      NULL: v1.3 was not seeded and a link must not be invented.
     * 3 sources: "AGIOS_Master_Report_Continuity_Protocol_v1.md",
       "agios-system-master-specification.md",
       "APEX_AGIOS_COMPLETE_SYSTEM_BUILD_AND_AGENT_WORKFORCE_SPEC.md".
@@ -46,8 +48,10 @@ NOT seeded (content not in the read — do not invent it):
 
 Idempotency: every insert is ``INSERT OR IGNORE`` on the primary key
 and every id is deterministic (uuid5 over a fixed TEST-ONLY name), so
-re-running the seed changes nothing. Unknown columns stay NULL on
-purpose: a NULL here means "not in the Dec 7 read", never a guess.
+re-running the seed changes nothing. Required-but-unobserved fields
+use explicit TEST-ONLY markers or schema defaults so the fixture
+satisfies the verified live NOT NULL/CHECK contract. Such values are
+never treated as observed project facts.
 
 Usage:
     python3 -m amacg.mirror.seed [path/to/mirror.db]
@@ -129,9 +133,9 @@ def _seed_workstreams(conn):
             "(workstream_id, name, objective, status, priority,"
             " parallel_lane, constraints, current_state,"
             " created_at, updated_at)"
-            " VALUES (?, ?, NULL, ?, NULL, NULL, '{}', '{}', ?, ?)",
-            (workstream_id, workstream_id, status,
-             SEED_TIMESTAMP, SEED_TIMESTAMP),
+            " VALUES (?, ?, ?, ?, 50, ?, '{}', '{}', ?, ?)",
+            (workstream_id, workstream_id, "TEST FIXTURE — objective not in source snapshot",
+             status, "unspecified_test_fixture", SEED_TIMESTAMP, SEED_TIMESTAMP),
         )
 
 
@@ -143,10 +147,10 @@ def _seed_events(conn):
             "sequence_no": seq,
             "occurred_at": SEED_TIMESTAMP,
             "recorded_at": SEED_TIMESTAMP,
-            "event_type": None,
+            "event_type": "test_fixture_unclassified",
             "workstream_id": None,
-            "title": None,  # NOT in the Dec 7 read; NULL, not invented.
-            "summary": None,
+            "title": "TEST FIXTURE — title not in source snapshot",
+            "summary": "TEST FIXTURE — summary not in source snapshot",
             "payload": "{}",
             "source_refs": "[]",
             # Provenance marks the fixture; it is part of the hashed content.
@@ -175,8 +179,8 @@ def _seed_checkpoints(conn):
             "checkpoint_name": name,
             "version": version,
             "created_at": SEED_TIMESTAMP,
-            "state": None,
-            "executive_summary": None,
+            "state": "active",  # verified schema default; fixture-only
+            "executive_summary": "TEST FIXTURE — summary not in source snapshot",
             "checkpoint_payload": "{}",
             "source_refs": "[]",
             # v1.4 supersedes v1.3 live, but v1.3's id was not in the
@@ -207,7 +211,7 @@ def _seed_sources(conn):
             "(source_id, original_name, source_type, storage_uri,"
             " content_type, byte_size, sha256, source_created_at,"
             " ingested_at, processing_state, metadata)"
-            " VALUES (?, ?, NULL, NULL, NULL, NULL, ?, NULL, ?, NULL, ?)",
+            " VALUES (?, ?, 'test_fixture_unspecified', NULL, NULL, NULL, ?, NULL, ?, 'unprocessed', ?)",
             (original_name, original_name, digest, SEED_TIMESTAMP,
              canonical_json({"seed_note": SEED_NOTE})),
         )
@@ -224,7 +228,7 @@ def _seed_artifacts(conn):
             "(artifact_id, artifact_name, artifact_type, version,"
             " workstream_id, storage_uri, content_hash, status,"
             " derived_from, metadata, created_at)"
-            " VALUES (?, ?, ?, NULL, NULL, NULL, ?, NULL, '[]', ?, ?)",
+            " VALUES (?, ?, ?, NULL, NULL, NULL, ?, 'draft', '[]', ?, ?)",
             (artifact_id, artifact_name, artifact_type, digest,
              canonical_json({"seed_note": SEED_NOTE}), SEED_TIMESTAMP),
         )
