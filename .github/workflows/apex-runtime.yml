@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'apex-runtime/**'
+      - 'README.md'
+      - 'AGENTS.md'
       - '.github/workflows/apex-runtime.yml'
   pull_request:
     paths:
