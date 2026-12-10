@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS edges (
     created_at TEXT NOT NULL,
     PRIMARY KEY (from_atom, to_atom, relation)
 );
+CREATE TABLE IF NOT EXISTS edge_provenance (
+    from_atom TEXT NOT NULL,
+    to_atom TEXT NOT NULL,
+    relation TEXT NOT NULL,
+    provenance_json TEXT NOT NULL,
+    PRIMARY KEY (from_atom, to_atom, relation, provenance_json)
+);
 CREATE TABLE IF NOT EXISTS chains (
     chain_id TEXT PRIMARY KEY,
     members TEXT NOT NULL,
@@ -61,6 +68,7 @@ def save(graph, db_path):
         now = utc_now_iso()
         conn.execute("DELETE FROM atoms")
         conn.execute("DELETE FROM edges")
+        conn.execute("DELETE FROM edge_provenance")
         conn.execute("DELETE FROM chains")
         for atom in graph.atoms():
             conn.execute(
@@ -77,6 +85,13 @@ def save(graph, db_path):
                 "INSERT INTO edges (from_atom, to_atom, relation, created_at)"
                 " VALUES (?, ?, ?, ?)",
                 (frm, to, rel, now))
+        for frm, to, rel, records in graph.edge_provenance_records():
+            for record in records:
+                conn.execute(
+                    "INSERT INTO edge_provenance "
+                    "(from_atom, to_atom, relation, provenance_json) "
+                    "VALUES (?, ?, ?, ?)",
+                    (frm, to, rel, json.dumps(record, sort_keys=True)))
         conn.commit()
     finally:
         conn.close()
@@ -97,6 +112,15 @@ def load(db_path):
                 "SELECT from_atom, to_atom, relation FROM edges"
                 " ORDER BY from_atom, to_atom, relation"):
             graph.add_edge(frm, to, rel)
+        try:
+            provenance_rows = conn.execute(
+                "SELECT from_atom, to_atom, relation, provenance_json "
+                "FROM edge_provenance ORDER BY from_atom, to_atom, relation, provenance_json"
+            ).fetchall()
+        except sqlite3.OperationalError:
+            provenance_rows = []
+        for frm, to, rel, provenance_json in provenance_rows:
+            graph.add_edge(frm, to, rel, provenance=json.loads(provenance_json))
         chains = {}
         for (chain_id, members) in conn.execute(
                 "SELECT chain_id, members FROM chains ORDER BY chain_id"):
