@@ -79,14 +79,14 @@ class ControlPlaneTests(unittest.TestCase):
         self.task(plan={"operation":"deploy","version":"1"})
         plan_hash=self.cp.get_task("task-1")["plan_hash"]
         self.cp.transition_task("task-1","planned","operator-1","plan",now=11)
-        self.cp.issue_approval("approval-2","task-1","approver-1","worker-principal","deploy","staging",plan_hash,"p1","review",now=12)
+        self.cp.issue_approval("approval-2","task-1","approver-1","worker-principal","deploy","staging",plan_hash,"p1","env:worktree:v1","review",now=12)
         with self.assertRaises(AuthorizationError):
             self.cp.consume_approval("approval-2","worker-principal","deploy","staging","0"*64,"p1","env:worktree:v1",now=13)
     def test_expired_approval_is_recorded(self):
         self.task(plan={"operation":"deploy"})
         plan_hash=self.cp.get_task("task-1")["plan_hash"]
         self.cp.transition_task("task-1","planned","operator-1","plan",now=11)
-        self.cp.issue_approval("approval-3","task-1","approver-1","worker-principal","deploy","staging",plan_hash,"p1","review",ttl_seconds=1,now=12)
+        self.cp.issue_approval("approval-3","task-1","approver-1","worker-principal","deploy","staging",plan_hash,"p1","env:worktree:v1","review",ttl_seconds=1,now=12)
         with self.assertRaises(AuthorizationError):
             self.cp.consume_approval("approval-3","worker-principal","deploy","staging",plan_hash,"p1","env:worktree:v1",now=14)
         with self.cp._db() as db:
@@ -96,7 +96,7 @@ class ControlPlaneTests(unittest.TestCase):
         plan_hash=self.cp.get_task("task-1")["plan_hash"]
         self.cp.transition_task("task-1","planned","operator-1","plan",now=11)
         with self.assertRaises(AuthorizationError):
-            self.cp.issue_approval("approval-4","task-1","operator-1","operator-1","deploy","staging",plan_hash,"p1","self approve")
+            self.cp.issue_approval("approval-4","task-1","operator-1","operator-1","deploy","staging",plan_hash,"p1","env:worktree:v1","self approve")
     def test_worker_cannot_receive_governance_authority(self):
         with self.assertRaises(AuthorizationError):
             self.cp.register_worker("worker:admin:v1","1",{"capabilities":["read","policy_admin"]},"owner-1")
