@@ -42,7 +42,22 @@ def _cmd_build(args):
     graph = build_graph(store)
     for link in canonical_links:
         try:
-            graph.add_edge(link["from_atom"], link["to_atom"], link["relation"])
+            graph.add_edge(
+                link["from_atom"], link["to_atom"], link["relation"],
+                provenance={
+                    "assertion_type": "source_stated",
+                    "origin": link["origin"],
+                    "method_version": "agios-one-store-link-map/1",
+                    "evidence": {
+                        "created_at": link["created_at"],
+                        "source_relation": link.get("source_relation", link["relation"]),
+                        "from_atom": link["from_atom"],
+                        "to_atom": link["to_atom"],
+                    },
+                    "confidence": None,
+                    "validation_state": "unreviewed",
+                },
+            )
         except ValueError as exc:
             raise SystemExit("canonical link import refused: %s" % exc)
 
