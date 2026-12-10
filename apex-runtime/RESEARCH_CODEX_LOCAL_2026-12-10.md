@@ -40,6 +40,15 @@ Official:
 - https://learn.chatgpt.com/docs/environments/git-worktrees
 - https://learn.chatgpt.com/docs/environments/cloud-environments
 
+### 2.4 Do not conflate Codex Local, Codex Cloud, and Work Cloud
+
+ChatGPT Work chats run in a managed environment and do not read local Codex configuration files. Local computer access with Work Cloud is a different hybrid model: cloud coordination can use approved resources on a connected local computer, with separate policy scopes for the orchestrator and local executor. Codex Cloud and Work Cloud are distinct execution environments; Codex Cloud policy does not automatically apply to Work Cloud. This separation matters when evaluating where prompts, files, credentials, network requests and tool calls actually execute.
+
+Official references:
+- https://learn.chatgpt.com/docs/developer-settings
+- https://help.openai.com/en/articles/20001548-agent-security-and-local-work-sync-in-chatgpt
+- https://learn.chatgpt.com/docs/config-file/config-reference
+
 ## 3. Configuration and settings
 
 ### Configuration locations and precedence
