@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "one-store"))
 import one_store
 from graph_engine.linking import build_graph
 from graph_engine.store_input import load_one_store, OneStoreAdapterError
+from graph_engine.persistence import save, load
 
 class TestOneStoreContractInput(unittest.TestCase):
     def setUp(self):
@@ -92,6 +93,29 @@ class TestOneStoreContractInput(unittest.TestCase):
         with self.assertRaises(OneStoreAdapterError):
             load_one_store(str(self.db))
 
+    def test_edge_provenance_roundtrips_as_first_class_records(self):
+        store, links = load_one_store(str(self.db))
+        graph = build_graph(store)
+        link = links[0]
+        graph.add_edge(link["from_atom"], link["to_atom"], link["relation"],
+            provenance={
+                "assertion_type": "source_stated",
+                "origin": link["origin"],
+                "method_version": "agios-one-store-link-map/1",
+                "evidence": {"created_at": link["created_at"],
+                             "source_relation": link["source_relation"]},
+                "confidence": None,
+                "validation_state": "unreviewed",
+            })
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "graph.db")
+            save(graph, path)
+            restored, _chains = load(path)
+        records = restored.edge_provenance(
+            link["from_atom"], link["to_atom"], link["relation"])
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["assertion_type"], "source_stated")
+        self.assertEqual(records[0]["evidence"]["source_relation"], "contradicts")
     def test_canonical_typed_links_are_importable(self):
         store, links = load_one_store(str(self.db))
         graph = build_graph(store)
