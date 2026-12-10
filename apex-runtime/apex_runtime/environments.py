@@ -26,6 +26,7 @@ class EnvironmentSpec:
 
     def admission_errors(self) -> tuple[str, ...]:
         errors = []
+        if not isinstance(self.kind, EnvironmentKind): errors.append("environment kind must be a recognized EnvironmentKind value")
         if not self.environment_id or not self.workspace_roots: errors.append("environment ID and at least one workspace root are required")
         if not self.sandbox_enforced: errors.append("OS/runtime sandbox enforcement is not attested")
         if self.privileged: errors.append("privileged execution environments are prohibited")
