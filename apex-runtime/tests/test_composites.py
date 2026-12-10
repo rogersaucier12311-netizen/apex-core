@@ -22,8 +22,9 @@ class CompositeTests(unittest.TestCase):
         self.records={"APX-MOD-1":record("APX-MOD-1"),"APX-MOD-2":record("APX-MOD-2")}
     def test_valid_composition_is_only_eligible_not_promoted(self):
         result=self.composer.compose(spec(),self.records)
-        self.assertTrue(result["promotion_eligible"])
-        self.assertEqual(result["promotion_state"],"eligible_for_human_registry_review")
+        self.assertTrue(result["structural_review_ready"])
+        self.assertFalse(result["promotion_eligible"])
+        self.assertEqual(result["promotion_state"],"draft_structurally_ready_for_external_review")
         self.assertEqual(result["lifecycle_state"],"designed")
         self.assertEqual(result["execution"],"NOT_PERFORMED")
     def test_classification_inherits_strictest_component(self):
@@ -67,6 +68,12 @@ class CompositeTests(unittest.TestCase):
     def test_unknown_component_review_state_prevents_promotion(self):
         self.records["APX-MOD-2"]=record("APX-MOD-2",review="reviewed_partial")
         self.assertFalse(self.composer.compose(spec(),self.records)["promotion_eligible"])
+    def test_dependency_cycle_blocks_composition(self):
+        s=spec()
+        s["dependency_edges"]=[{"from":"APX-MOD-1","to":"APX-MOD-2"},{"from":"APX-MOD-2","to":"APX-MOD-1"}]
+        result=self.composer.compose(s,self.records)
+        self.assertFalse(result["structural_review_ready"])
+        self.assertIn("cycle"," ".join(result["reasons"]))
     def test_composite_hash_is_deterministic(self):
         a=self.composer.compose(spec(),self.records);b=self.composer.compose(spec(),self.records)
         self.assertEqual(a["composite_hash"],b["composite_hash"])
