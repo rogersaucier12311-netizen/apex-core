@@ -2,9 +2,10 @@
 
 :func:`dispatch` is the single entry point for agent requests in
 this wave: it routes an (operation, params) pair to the matching
-function in :mod:`amacg.gateway.operations`, enforces permission
-via :func:`amacg.gateway.registry.check_permission` before the
-operation runs, catches unexpected errors into structured results,
+function in :mod:`amacg.gateway.operations`, enforces operation
+permission and per-workstream scope via
+:func:`amacg.gateway.scope_enforcement.authorize` before the operation
+runs, catches unexpected errors into structured results,
 and guarantees an audit entry per call.
 
 No network code and no HTTP server in this wave — dispatch only.
