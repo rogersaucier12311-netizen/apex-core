@@ -22,6 +22,11 @@ def seeded_conn():
     conn.row_factory = sqlite3.Row
     load_schema(conn)
     seed_mirror(conn)
+    # Integrity unit tests deliberately simulate privileged DB tampering.
+    # The separate mirror tests verify ordinary UPDATE/DELETE immutability.
+    for trigger in ("continuity_events_immutable_update","continuity_events_immutable_delete",
+                    "checkpoints_immutable_update","checkpoints_immutable_delete"):
+        conn.execute("DROP TRIGGER IF EXISTS "+trigger)
     return conn
 
 
