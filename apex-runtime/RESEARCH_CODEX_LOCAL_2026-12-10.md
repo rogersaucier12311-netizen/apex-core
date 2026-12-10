@@ -219,6 +219,18 @@ Official:
 | Git/review | Diff/stage/commit/push/PR | Signed release gate planned |
 | Compliance | Managed requirements/RBAC/telemetry | Controls specified; no certification |
 
+## 15.1 Compliance-source version watch (checked 2026-12-10)
+
+The control crosswalk must track standards revisions. NIST reports that AI RMF 1.0 is being revised and announced a draft Super Intelligence Risk Management Framework 2.0 on 2026-12-09 with comments due 2027-02-08. This is a draft, not a finalized standard. NIST SP 800-53 Release 5.2.0 was issued 2025-08-27. NIST SP 800-218 Rev. 1 / SSDF v1.2 remains an initial public draft in the NIST publication record; SP 800-218 v1.1 is the cited final version, and SP 800-218A is a final generative-AI/dual-use foundation-model community profile. Recheck status before implementation or compliance claims.
+
+Official references:
+- NIST AI RMF status: https://www.nist.gov/itl/ai-risk-management-framework
+- NIST SP 800-53 Release 5.2.0: https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final
+- NIST SP 800-207 Zero Trust: https://csrc.nist.gov/pubs/sp/800/207/final
+- NIST SSDF publications: https://csrc.nist.gov/Projects/ssdf/publications
+- ISO/IEC 42001:2023: https://www.iso.org/standard/42001
+- ISO/IEC 27001:2022: https://www.iso.org/standard/27001
+
 ## 15. Research limitations
 
 This captures official documentation available 2026-12-10. Not every account, workspace, OS, client build, plan or rollout exposes every feature. Some features are experimental. Recheck exact docs, version, platform, availability and managed-policy behavior before implementation. This Apex asset uses portable design principles, not undocumented Codex internals.
