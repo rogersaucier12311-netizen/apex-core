@@ -13,6 +13,9 @@ on:
   pull_request:
     paths:
       - 'apex-runtime/**'
+      - 'workforce/**'
+      - 'workspaces/**'
+      - 'amacg/**'
       - 'README.md'
       - 'AGENTS.md'
       - '.github/workflows/apex-runtime.yml'
