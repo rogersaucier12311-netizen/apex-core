@@ -50,7 +50,7 @@ from amacg.gateway.operations import (
     task_update_apply,
     task_update_propose,
 )
-from amacg.gateway.registry import check_permission
+from amacg.gateway.scope_enforcement import authorize
 
 OPERATIONS = {
     "continuity.retrieve": continuity_retrieve,
@@ -159,10 +159,13 @@ def dispatch(conn, agent_id, operation, params=None):
                               "http_status": 400},
                     "audit_ref": audit_id, "operation": operation}
         idempotency_key = str(idempotency_key)
-    # Permission is enforced here, before the operation runs; the
-    # operation re-checks (defence in depth) and audits its outcome.
-    if not check_permission(conn, agent_id, operation):
-        _audit_denied(conn, agent_id, operation, audit_id, "no_permission")
+    # Operation permission AND workstream scope are enforced here before
+    # any operation/idempotency replay. Missing scope tables fail closed.
+    allowed, deny_reason = authorize(
+        conn, agent_id, operation, params.get("workstream_id"))
+    if not allowed:
+        _audit_denied(conn, agent_id, operation, audit_id, deny_reason,
+                      {"workstream_id": params.get("workstream_id")})
         return {"ok": False, "data": None,
                 "error": {"code": "no_permission",
                           "message": "agent %r is not permitted to perform"
