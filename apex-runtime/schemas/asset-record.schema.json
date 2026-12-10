@@ -6,10 +6,14 @@
   "required": [
     "asset_id",
     "canonical_name",
+    "version",
+    "content_hash",
     "asset_class",
     "lifecycle_state",
     "evidence_state",
     "classification",
+    "rights_review",
+    "compliance_review",
     "source_refs",
     "dependencies",
     "relationships",
@@ -336,6 +340,16 @@
         "string",
         "null"
       ]
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Immutable asset release or revision identifier."
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+:[a-fA-F0-9]{32,}$",
+      "description": "Algorithm-prefixed fixity hash, e.g. sha256:<hex>."
     }
   },
   "additionalProperties": false
