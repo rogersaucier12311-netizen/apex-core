@@ -13,6 +13,7 @@ class Graph:
     def __init__(self):
         self._atoms = {}
         self._edges = set()
+        self._edge_provenance = {}
 
     def add_atom(self, atom):
         validate_atom(atom)
@@ -28,7 +29,7 @@ class Graph:
     def atoms(self):
         return [self._atoms[i] for i in self.atom_ids()]
 
-    def add_edge(self, from_id, to_id, relation):
+    def add_edge(self, from_id, to_id, relation, provenance=None):
         if relation not in RELATIONS:
             raise ValueError("unknown relation %r (known: %s)" %
                              (relation, ", ".join(RELATIONS)))
@@ -38,8 +39,29 @@ class Graph:
             raise ValueError("add_edge: unknown to-atom %r" % to_id)
         if from_id == to_id:
             raise ValueError("add_edge: self-edge refused for %r" % from_id)
-        self._edges.add((from_id, to_id, relation))
-        return (from_id, to_id, relation)
+        edge = (from_id, to_id, relation)
+        self._edges.add(edge)
+        if provenance is not None:
+            if not isinstance(provenance, dict):
+                raise ValueError("edge provenance must be a dictionary")
+            records = self._edge_provenance.setdefault(edge, [])
+            record = dict(provenance)
+            if record not in records:
+                records.append(record)
+                records.sort(key=lambda item: repr(sorted(item.items())))
+        return edge
+
+    def edge_provenance(self, from_id, to_id, relation):
+        edge = (from_id, to_id, relation)
+        if edge not in self._edges:
+            raise ValueError("edge_provenance: unknown edge %r" % (edge,))
+        return [dict(item) for item in self._edge_provenance.get(edge, [])]
+
+    def edge_provenance_records(self):
+        return [
+            (frm, to, rel, [dict(item) for item in self._edge_provenance[(frm, to, rel)]])
+            for frm, to, rel in sorted(self._edge_provenance)
+        ]
 
     def edges(self, relation=None):
         if relation is None:
