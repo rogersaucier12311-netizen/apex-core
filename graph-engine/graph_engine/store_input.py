@@ -12,6 +12,10 @@ from pathlib import Path
 
 from .atoms import InMemoryAtomStore
 
+SUPPORTED_SCHEMA_VERSIONS = {"onestore-1"}
+ADAPTER_CONTRACT_VERSION = "agios-graph-one-store-adapter/1"
+RELATION_MAP_VERSION = "agios-one-store-link-map/1"
+
 ATOM_COLUMNS = {
     "id", "content", "content_hash", "atom_type", "source_path",
     "source_sha256", "source_offset", "run_id", "extracted_at",
@@ -75,11 +79,39 @@ def load_one_store(path):
 
     try:
         for table, required in (
+            ("schema_meta", {"key", "value"}),
+            ("migration_history", {"version", "applied_at", "from_version",
+                                   "method", "source_sha256", "notes"}),
             ("atoms", ATOM_COLUMNS), ("sources", SOURCE_COLUMNS),
             ("links", LINK_COLUMNS), ("entities", ENTITY_COLUMNS),
             ("atom_entities", ATOM_ENTITY_COLUMNS),
         ):
             _require_columns(conn, table, required)
+
+        version_row = conn.execute(
+            "SELECT value FROM schema_meta WHERE key='schema_version'"
+        ).fetchone()
+        if version_row is None:
+            raise OneStoreAdapterError("schema_meta has no schema_version")
+        schema_version = version_row["value"]
+        if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+            raise OneStoreAdapterError(
+                "unsupported one-store schema version %r (supported: %s)" %
+                (schema_version, ", ".join(sorted(SUPPORTED_SCHEMA_VERSIONS)))
+            )
+        migration_history = [
+            dict(row) for row in conn.execute(
+                "SELECT version, applied_at, from_version, method, "
+                "source_sha256, notes FROM migration_history "
+                "ORDER BY applied_at, version"
+            )
+        ]
+        store_metadata = {
+            "schema_version": schema_version,
+            "adapter_contract_version": ADAPTER_CONTRACT_VERSION,
+            "relation_map_version": RELATION_MAP_VERSION,
+            "migration_history": migration_history,
+        }
 
         fk_violations = conn.execute("PRAGMA foreign_key_check").fetchall()
         if fk_violations:
@@ -140,6 +172,7 @@ def load_one_store(path):
                 "_source_metadata": sources.get(
                     (row["source_sha256"], row["source_path"])),
                 "_entities": mentions.get(row["id"], []),
+                "_store_metadata": store_metadata,
             }
             if atom["_source_metadata"] is None:
                 raise OneStoreAdapterError(
