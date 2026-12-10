@@ -14,7 +14,7 @@ Its goal is to coordinate model-backed and deterministic workers across local ma
 | Apex architecture and compliance model | Specified |
 | Deterministic policy kernel | Implemented and tested |
 | SQLite hash-linked audit journal | Implemented and tested |
-| Test suite | 15/15 passed locally under Python 3.13 |
+| Test suite | 25/25 passed locally under Python 3.13 |
 | OS-enforced sandbox adapters | Not implemented |
 | Model/provider adapters | Not implemented |
 | Real worker execution/scheduling | Not implemented |
