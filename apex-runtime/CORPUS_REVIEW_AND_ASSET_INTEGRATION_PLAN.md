@@ -99,7 +99,7 @@ A composite inherits the strictest classification, rights restriction, and compl
 
 ## 6. Integration rules
 
-- AGIOS control plane: authority for task state, worker admission, routing decisions, approvals, and system policy.
+- AGIOS canonical control plane (Supabase through AMACG): authority for canonical task state, worker admission, routing decisions, approvals, and system policy. ALAR's SQLite control plane is a local execution queue/cache; it must retain canonical task references and must not become a competing task ledger.
 - Atomic library: source-preserving canonical atoms; never overwrite originals.
 - AAGE: typed capability/module/worker/connector graph; only evidence-backed edges.
 - AVG-C / semantic graph: hypotheses and semantic associations, clearly separated from verified typed dependencies.
