@@ -182,6 +182,12 @@ def load_one_store(path):
                     "origin": "one_store.atoms.supersedes",
                 })
 
+        # Preserve the canonical link envelope on its source atom. The V1 edge
+        # tuple remains (from, to, relation), while created_at/origin survive
+        # in persisted atom_json as source-linked provenance.
+        for link in links:
+            source_atom = store.get_atom(link["from_atom"])
+            source_atom.setdefault("_canonical_links", []).append(dict(link))
         return store, links
     except sqlite3.Error as exc:
         raise OneStoreAdapterError("one-store read failed: %s" % exc) from exc
