@@ -94,17 +94,25 @@ def load_manifest(root, name):
 
 
 def create_workspace(root, spec, worker_registry_path=None,
-                     created_by="coordinator", now=None):
+                     created_by="coordinator", now=None, worker_provider=None):
     """Create one workspace from ``spec``. Returns the manifest dict.
 
     All validation happens before anything is created, so a refusal
     leaves no partial workspace behind.
+
+    When worker_provider is supplied, it must expose get_worker(worker_id)
+    and is treated as the authoritative read-only worker source. The legacy
+    JSON registry remains available only for backward compatibility.
     """
     root = os.path.abspath(root)
     now_iso = now or _now()
     if worker_registry_path is None:
         worker_registry_path = os.path.join(root, "registry",
                                             "workers.json")
+    if worker_provider is not None and not callable(getattr(worker_provider,"get_worker",None)):
+        raise TypeError("worker_provider must expose get_worker(worker_id)")
+    worker_lookup = (worker_provider.get_worker if worker_provider is not None
+                     else lambda worker_id: workers_mod.get_worker(worker_registry_path,worker_id))
 
     # -- validate the spec (refusals; nothing created yet) -----------
     if not isinstance(spec, dict):
@@ -193,7 +201,7 @@ def create_workspace(root, spec, worker_registry_path=None,
         if role is None:
             raise ValueError("member %r has unknown role %r"
                              % (worker_id, role_id))
-        worker = workers_mod.get_worker(worker_registry_path, worker_id)
+        worker = worker_lookup(worker_id)
         if worker is None:
             raise ValueError(
                 "member %r is not a registered worker id" % (worker_id,))
@@ -236,7 +244,7 @@ def create_workspace(root, spec, worker_registry_path=None,
         _validate_clearance_name(clearance_name)
         if not isinstance(agent_id, str) or not agent_id.strip():
             raise ValueError("each clearance needs a non-empty 'agent_id'")
-        if workers_mod.get_worker(worker_registry_path, agent_id) is None:
+        if worker_lookup(agent_id) is None:
             raise ValueError(
                 "clearance %r granted to unregistered worker %r"
                 % (clearance_name, agent_id))
